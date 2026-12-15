@@ -25,9 +25,10 @@
       <stop offset="1" stop-color="#800480" />
     </linearGradient>
   </defs>
+  <!-- Sample inwards past the edge, then reverse toward the neutral center. -->
   <rect width="100" height="100" fill="#808080" />
-  <path fill="url(#left)" d="M0 0 L7 14 L7 86 L0 100 Z" />
-  <path fill="url(#right)" d="M100 0 L93 14 L93 86 L100 100 Z" />
-  <path fill="url(#top)" d="M0 0 L100 0 L93 14 L7 14 Z" />
-  <path fill="url(#bottom)" d="M0 100 L100 100 L93 86 L7 86 Z" />
+  <path fill="url(#left)" d="M0 0 L16 25 L16 75 L0 100 Z" />
+  <path fill="url(#right)" d="M100 0 L84 25 L84 75 L100 100 Z" />
+  <path fill="url(#top)" d="M0 0 L100 0 L84 25 L16 25 Z" />
+  <path fill="url(#bottom)" d="M0 100 L100 100 L84 75 L16 75 Z" />
 </svg>

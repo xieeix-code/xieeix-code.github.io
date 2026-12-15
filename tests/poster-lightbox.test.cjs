@@ -5,13 +5,15 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../assets/js/poster-lightbox.js'), 'utf8');
 
-function createHarness() {
+function createHarness(style = 'minimal', reduced = false) {
   const windowListeners = new Map();
   const dialogListeners = {};
   const image = { src: '', alt: '' };
   const closeButton = {};
   const dialog = {
     open: false,
+    style: { setProperty(name, value) { this[name] = value; } },
+    getBoundingClientRect: () => ({ left: 100, top: 100, width: 800, height: 450 }),
     classList: {
       classes: new Set(),
       add(name) { this.classes.add(name); },
@@ -33,6 +35,7 @@ function createHarness() {
     };
     return {
       handlers,
+      getBoundingClientRect: () => ({ left: 80, top: 120, width: 400, height: 225 }),
       querySelector: () => thumb,
       getAttribute: attr => attr === 'href' ? `/images/publications/${name}.png` : null,
       addEventListener(name, handler) { handlers[name] = handler; },
@@ -50,6 +53,7 @@ function createHarness() {
   });
 
   const window = {
+    matchMedia: () => ({ matches: reduced }),
     addEventListener(name, handler) { windowListeners.set(name, handler); },
     removeEventListener(name, handler) {
       if (windowListeners.get(name) === handler) windowListeners.delete(name);
@@ -59,6 +63,7 @@ function createHarness() {
   vm.runInNewContext(source, {
     window,
     document: {
+      documentElement: { dataset: { style } },
       querySelector: selector => selector === '#poster-lightbox' ? dialog : null,
       querySelectorAll: selector => selector === '#research .publication-thumbnail' ? links : []
     }
@@ -79,6 +84,12 @@ function createHarness() {
       return prevented;
     }
   };
+}
+
+for (const reduced of [true, false]) {
+  const page = createHarness('liquid', reduced);
+  page.links[0].click();
+  assert.equal(page.dialog.style['--poster-source'], reduced ? undefined : 'translate(-220px, -92.5px) scale(0.5, 0.5)');
 }
 
 const h = createHarness();

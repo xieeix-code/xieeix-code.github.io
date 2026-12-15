@@ -17,6 +17,10 @@ function setup({ scrollHeight = 2000, clientHeight = 800, scrollY = 0, hasBar = 
   const window = {
     innerHeight: clientHeight,
     scrollY,
+    ResizeObserver: class {
+      constructor(callback) { this.callback = callback; }
+      observe() { listeners.contentResize = this.callback; }
+    },
     addEventListener(name, handler) { listeners[name] = handler; },
     requestAnimationFrame(fn) { queued = fn; return ++rafId; }
   };
@@ -28,6 +32,7 @@ function setup({ scrollHeight = 2000, clientHeight = 800, scrollY = 0, hasBar = 
     progress: () => progress,
     rafCount: () => rafId,
     scroll(y) { window.scrollY = y; listeners.scroll(); },
+    setPageHeight(height) { root.scrollHeight = height; listeners.contentResize(); },
     resize(height, total = root.scrollHeight) {
       root.clientHeight = height;
       window.innerHeight = height;
@@ -61,6 +66,9 @@ assert.equal(page.progress(), '0.0000');
 
 page.scroll(600);
 page.flush();
+page.setPageHeight(3200);
+page.flush();
+assert.equal(page.progress(), '0.2500');
 page.resize(800, 800); // Non-scrollable document collapses progress to 0.
 page.flush();
 assert.equal(page.progress(), '0.0000');

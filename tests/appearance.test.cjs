@@ -9,18 +9,19 @@ function load({ saved = null, blocked = false, theme = 'light', chromium = true,
   const listeners = {};
   const ready = [], languageListeners = [], animations = [], decodedImages = [];
   let savedTheme = null;
-  const slider = {
-    parentElement: { hidden: true }, attributes: {}, value: '0',
+  const buttons = ['minimal', 'liquid'].map(appearance => ({
+    dataset: { appearance }, attributes: {},
     setAttribute(name, value) { this.attributes[name] = value; },
-    addEventListener(name, handler) { listeners[name] = handler; }
-  };
+    addEventListener(name, handler) { this[name] = handler; }
+  }));
+  const group = { hidden: true, querySelectorAll: () => buttons };
   const themeButton = {
     setAttribute() {},
     addEventListener: (_, handler) => { listeners.themeClick = handler; }
   };
   const document = {
     documentElement: root,
-    querySelector: selector => selector === '#appearance' ? slider : selector.startsWith('meta') ? {} : themeButton,
+    querySelector: selector => selector === '#appearance' ? group : selector.startsWith('meta') ? {} : themeButton,
     addEventListener: (name, handler) => {
       if (name === 'DOMContentLoaded') ready.push(handler);
       else if (name === 'site:languagechange') languageListeners.push(handler);
@@ -54,8 +55,9 @@ function load({ saved = null, blocked = false, theme = 'light', chromium = true,
   const initial = root.dataset.style;
   ready.forEach(handler => handler());
   return {
-    root, slider, initial, animations, decodedImages, saved: () => saved, savedTheme: () => savedTheme,
-    select(value) { slider.value = value; listeners.input(); },
+    root, group, buttons, initial, animations, decodedImages, saved: () => saved, savedTheme: () => savedTheme,
+    select(appearance) { buttons.find(button => button.dataset.appearance === appearance).click(); },
+    pressed() { return buttons.filter(button => button.attributes['aria-pressed'] === 'true').map(b => b.dataset.appearance); },
     setLang(lang) { root.lang = lang; languageListeners.forEach(fn => fn()); },
     themeClick: () => listeners.themeClick(),
     async flush(reverse = false) {
@@ -70,28 +72,29 @@ function load({ saved = null, blocked = false, theme = 'light', chromium = true,
 for (const theme of ['light', 'dark']) {
   const page = load({ theme });
   assert.equal(page.initial, 'minimal');
-  assert.equal(page.slider.parentElement.hidden, false);
-  assert.equal(page.slider.attributes['aria-valuetext'], 'Minimal');
-  page.select('1');
+  assert.equal(page.group.hidden, false);
+  assert.deepEqual(page.pressed(), ['minimal']);
+  assert(page.buttons.every(button => !button.pointerenter && !button.focus && !button.input));
+  page.select('liquid');
   assert.equal(page.root.dataset.style, 'liquid');
   assert.equal(page.root.dataset.theme, theme);
-  assert.equal(page.slider.attributes['aria-valuetext'], 'Liquid');
+  assert.deepEqual(page.pressed(), ['liquid']);
   page.setLang('zh-CN');
-  assert.equal(page.slider.attributes['aria-valuetext'], '液态主题');
+  assert.deepEqual(page.pressed(), ['liquid']);
   page.setLang('en');
-  assert.equal(page.slider.attributes['aria-valuetext'], 'Liquid');
+  assert.deepEqual(page.pressed(), ['liquid']);
   assert.equal(page.saved(), 'liquid');
   const reloaded = load({ saved: page.saved(), theme });
   assert.equal(reloaded.initial, 'liquid');
-  assert.equal(reloaded.slider.value, '1');
-  page.select('0');
+  assert.deepEqual(reloaded.pressed(), ['liquid']);
+  page.select('minimal');
   assert.equal(page.root.dataset.style, 'minimal');
   assert.equal(page.root.dataset.theme, theme);
   assert.equal(page.saved(), 'minimal');
 }
 assert.equal(load({ saved: 'invalid' }).initial, 'minimal');
 const blocked = load({ blocked: true });
-blocked.select('1');
+blocked.select('liquid');
 assert.equal(blocked.root.dataset.style, 'liquid');
 assert.equal(load().root.dataset.refraction, 'svg');
 assert.equal(load({ chromium: false }).root.dataset.refraction, undefined);
@@ -99,42 +102,42 @@ assert.equal(load({ chromium: false }).root.dataset.refraction, undefined);
   assert.equal(load({ saved: 'liquid', animated: true }).animations.length, 0);
   for (const theme of ['light', 'dark']) {
     const page = load({ animated: true, theme });
-    page.select('1');
+    page.select('liquid');
     assert.equal(page.root.dataset.style, 'minimal'); // The old view stays in place until the snapshot callback.
     assert.equal(page.saved(), 'liquid');
     await page.flush();
     assert.equal(page.root.dataset.style, 'liquid');
     assert.equal(page.root.dataset.theme, theme);
-    assert.equal(page.slider.attributes['aria-valuetext'], 'Liquid');
+    assert.deepEqual(page.pressed(), ['liquid']);
     assert.deepEqual(page.decodedImages, ['/images/themes/liquid-mountains.webp', '/images/themes/liquid-stars.svg']);
-    page.select('0');
+    page.select('minimal');
     assert.equal(page.root.dataset.style, 'liquid');
     await page.flush();
     assert.equal(page.root.dataset.style, 'minimal');
 
-    page.select('1'); page.select('0');
+    page.select('liquid'); page.select('minimal');
     await page.flush(true);
     assert.equal(page.root.dataset.style, 'minimal'); // A pending decode cannot restore an old selection.
-    page.select('1'); await page.flush();
-    page.select('0'); page.select('1');
+    page.select('liquid'); await page.flush();
+    page.select('minimal'); page.select('liquid');
     await page.flush(true);
     assert.equal(page.root.dataset.style, 'liquid'); // A skipped snapshot callback cannot restore an old selection.
-    assert.equal(page.slider.value, '1');
+    assert.deepEqual(page.pressed(), ['liquid']);
     assert.equal(page.saved(), 'liquid');
   }
   const reduced = load({ animated: true, reduced: true });
-  reduced.select('1');
+  reduced.select('liquid');
   assert.equal(reduced.root.dataset.style, 'liquid');
   assert.equal(reduced.animations.length, 0);
   const failedImages = load({ animated: true, imageError: true, blocked: true });
-  failedImages.select('1'); await failedImages.flush();
+  failedImages.select('liquid'); await failedImages.flush();
   assert.equal(failedImages.root.dataset.style, 'liquid');
 
   const mixed = load({ animated: true, combined: true });
-  mixed.select('1'); mixed.themeClick(); await mixed.flush(true);
+  mixed.select('liquid'); mixed.themeClick(); await mixed.flush(true);
   assert.equal(mixed.root.dataset.style, 'liquid');
   assert.equal(mixed.root.dataset.theme, 'dark');
-  mixed.select('0'); mixed.themeClick(); mixed.select('1'); mixed.themeClick(); mixed.select('0');
+  mixed.select('minimal'); mixed.themeClick(); mixed.select('liquid'); mixed.themeClick(); mixed.select('minimal');
   await mixed.flush(true);
   assert.equal(mixed.root.dataset.style, 'minimal');
   assert.equal(mixed.root.dataset.theme, 'dark');

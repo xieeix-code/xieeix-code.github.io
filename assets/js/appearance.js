@@ -15,23 +15,17 @@
     root.dataset.refraction = 'svg';
   }
 
-  function isChinese() {
-    return Boolean(root.lang && root.lang.toLowerCase().startsWith('zh'));
-  }
-
   document.addEventListener('DOMContentLoaded', () => {
-    const slider = document.querySelector('#appearance');
-    function updateValueText() {
-      const text = isChinese()
-        ? (appearance === 'liquid' ? '液态主题' : '极简主题')
-        : (appearance === 'liquid' ? 'Liquid' : 'Minimal');
-      slider.setAttribute('aria-valuetext', text);
-    }
+    const group = document.querySelector('#appearance');
+    const buttons = group.querySelectorAll('button');
+
     function update() {
       root.dataset.style = appearance;
-      slider.value = appearance === 'liquid' ? '1' : '0';
-      updateValueText();
+      buttons.forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.appearance === appearance));
+      });
     }
+
     async function changeAppearance() {
       const version = ++changeVersion;
       transition?.skipTransition();
@@ -51,15 +45,18 @@
       transition = document.startViewTransition(() => {
         if (version === changeVersion) update();
       });
+      transition.types?.add('appearance');
       transition.ready.catch(() => {}); // A newer selection can cancel this animation.
     }
     update();
-    slider.parentElement.hidden = false;
-    slider.addEventListener('input', () => {
-      appearance = slider.value === '1' ? 'liquid' : 'minimal';
-      changeAppearance();
-      try { localStorage.setItem('appearance', appearance); } catch { /* Retain this page's selection. */ }
+    group.hidden = false;
+    buttons.forEach(button => {
+      button.addEventListener('click', () => {
+        if (appearance === button.dataset.appearance) return;
+        appearance = button.dataset.appearance;
+        changeAppearance();
+        try { localStorage.setItem('appearance', appearance); } catch { /* Retain this page's selection. */ }
+      });
     });
-    document.addEventListener('site:languagechange', updateValueText);
   });
 })();

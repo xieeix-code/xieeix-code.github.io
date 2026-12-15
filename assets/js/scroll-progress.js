@@ -19,5 +19,7 @@
 
   window.addEventListener('scroll', schedule, { passive: true });
   window.addEventListener('resize', schedule, { passive: true });
+  // Language changes and pinned details can resize the page without scrolling.
+  if (window.ResizeObserver) new window.ResizeObserver(schedule).observe(document.body);
   render();
 })();

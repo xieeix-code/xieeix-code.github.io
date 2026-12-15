@@ -37,4 +37,26 @@ a.button.fire('click'); assert(!a.panel.hidden); a.button.fire('click');
 a.button.fire('pointerenter'); a.resources.fire('keydown', {key: 'Escape'}); assert(a.panel.hidden);
 a.button.fire('pointerenter'); a.button.fire('click');
 assert(!a.panel.hidden && !a.resources.classes.has('is-preview'));
-console.log('PASS: immediate hover, leave dismissal, preview reading, pin/unpin, no immediate reopening, independent papers, touch, Escape.');
+
+// Search pins a hidden detail even if the previous preview is still retracting.
+(async () => {
+  const { button, panel, resources } = papers[2];
+  let finish;
+  const finished = new Promise(resolve => { finish = resolve; });
+  panel.getAnimations = () => [{ finished }];
+  button.fire('pointerenter');
+  assert(!panel.classes.has('is-folded'));
+  button.fire('pointerleave');
+  assert(!panel.hidden && panel.classes.has('is-folded'));
+  panel.fire('site:reveal');
+  finish();
+  await new Promise(setImmediate);
+  assert(!panel.hidden && !panel.classes.has('is-folded'));
+  assert(!resources.classes.has('is-preview'));
+  panel.fire('site:reveal');
+  assert.equal(button.attributes['aria-expanded'], 'true');
+  button.fire('click');
+  await new Promise(setImmediate);
+  assert(panel.hidden);
+  console.log('PASS: hover, pin/unpin, touch, Escape, search reveal and interrupted exits.');
+})().catch(error => { console.error(error); process.exitCode = 1; });

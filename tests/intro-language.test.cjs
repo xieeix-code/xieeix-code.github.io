@@ -51,19 +51,23 @@ function check(language) {
 }
 
 check('en');
-buttons[1].listeners.pointerenter({ pointerType: 'touch' }); check('en');
-buttons[1].listeners.pointerenter({ pointerType: 'mouse' }); check('zh');
+assert(buttons.every(b => !b.listeners.pointerenter && !b.listeners.focus));
+buttons[1].listeners.click(); check('zh');
 assert.equal(dispatched.at(-1).type, 'site:languagechange');
 assert.equal(dispatched.at(-1).detail.language, 'zh');
-buttons[0].listeners.focus(); check('en');
+buttons[0].listeners.click(); check('en');
 buttons[1].listeners.click(); check('zh');
-buttons[0].listeners.pointerenter({ pointerType: 'mouse' }); check('en');
+buttons[0].listeners.click(); check('en');
 
 assert.match(html, /<html lang="en">/);
 assert(!html.includes('I studied\n') && !html.includes('I studied\r\n'));
 assert.match(html, /<button type="button" data-language="en" aria-pressed="true"/);
 assert.match(html, /<p id="about-bio-zh"[^>]*hidden>/);
 assert.doesNotMatch(html, /<p id="about-bio-en"[^>]*hidden>/);
+const header = html.match(/<header[\s\S]*?<\/header>/)[0];
+assert.match(header, /href="#honors"[\s\S]*language-switch[\s\S]*search-toggle/);
+assert.doesNotMatch(header, /type="range"/);
+assert.equal((header.match(/data-appearance=/g) || []).length, 2);
 const projects = html.match(/<section id="projects"[\s\S]*?<\/section>/)[0];
 assert.match(projects, /<h2>Projects<\/h2>/);
 const entries = [...projects.matchAll(/<article[\s\S]*?<\/article>/g)];
@@ -76,4 +80,4 @@ for (const [entry] of entries) {
   assert.match(zh[0], /<h3>.*[\u4e00-\u9fff]/);
   assert.deepEqual(en[0].match(/href="[^"]+"/g), zh[0].match(/href="[^"]+"/g));
 }
-console.log('PASS: English default, bilingual projects and intro, matching links, hover/touch/keyboard.');
+console.log('PASS: English default, bilingual projects and intro, matching links and click-only header switches.');

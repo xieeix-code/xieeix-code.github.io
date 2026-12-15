@@ -26,11 +26,6 @@
   }
 
   languageButtons.forEach(button => {
-    const select = () => setLanguage(button.dataset.language);
-    button.addEventListener('pointerenter', event => {
-      if (event.pointerType === 'mouse') select();
-    });
-    button.addEventListener('focus', select);
-    button.addEventListener('click', select);
+    button.addEventListener('click', () => setLanguage(button.dataset.language));
   });
 })();

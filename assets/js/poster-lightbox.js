@@ -29,6 +29,17 @@
       image.src = src;
       image.alt = thumb?.alt || '';
       dialog.showModal();
+      if (document.documentElement.dataset.style === 'liquid' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const from = link.getBoundingClientRect();
+        const to = dialog.getBoundingClientRect();
+        const x = from.left - to.left + (from.width - to.width) / 2;
+        const y = from.top - to.top + (from.height - to.height) / 2;
+        dialog.style.setProperty('--poster-source',
+          `translate(${x}px, ${y}px) scale(${from.width / to.width}, ${from.height / to.height})`);
+        dialog.classList.add('is-launching');
+        void dialog.offsetWidth;
+        dialog.classList.remove('is-launching');
+      }
       window.addEventListener('wheel', close, { passive: false });
     });
   });
