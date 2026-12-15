@@ -15,12 +15,22 @@
     root.dataset.refraction = 'svg';
   }
 
+  function isChinese() {
+    return Boolean(root.lang && root.lang.toLowerCase().startsWith('zh'));
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     const slider = document.querySelector('#appearance');
+    function updateValueText() {
+      const text = isChinese()
+        ? (appearance === 'liquid' ? '液态主题' : '极简主题')
+        : (appearance === 'liquid' ? 'Liquid' : 'Minimal');
+      slider.setAttribute('aria-valuetext', text);
+    }
     function update() {
       root.dataset.style = appearance;
       slider.value = appearance === 'liquid' ? '1' : '0';
-      slider.setAttribute('aria-valuetext', appearance === 'liquid' ? '液态主题' : '极简主题');
+      updateValueText();
     }
     async function changeAppearance() {
       const version = ++changeVersion;
@@ -50,5 +60,6 @@
       changeAppearance();
       try { localStorage.setItem('appearance', appearance); } catch { /* Retain this page's selection. */ }
     });
+    document.addEventListener('site:languagechange', updateValueText);
   });
 })();

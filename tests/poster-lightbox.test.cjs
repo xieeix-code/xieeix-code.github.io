@@ -1,0 +1,129 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, '../assets/js/poster-lightbox.js'), 'utf8');
+
+function createHarness() {
+  const windowListeners = new Map();
+  const dialogListeners = {};
+  const image = { src: '', alt: '' };
+  const closeButton = {};
+  const dialog = {
+    open: false,
+    querySelector: selector => selector === '.poster-lightbox-image' ? image : closeButton,
+    addEventListener(name, handler) { dialogListeners[name] = handler; },
+    showModal() { this.open = true; },
+    close() { this.open = false; dialogListeners.close?.(); }
+  };
+  const links = ['FOSCA', 'SAWG', 'ALDPGA'].map(name => {
+    const handlers = {};
+    const thumb = {
+      currentSrc: `/images/publications/${name}.png`,
+      alt: `${name} research poster`,
+      getAttribute: attr => attr === 'src' ? `/images/publications/${name}.png` : null
+    };
+    return {
+      handlers,
+      querySelector: () => thumb,
+      getAttribute: attr => attr === 'href' ? `/images/publications/${name}.png` : null,
+      addEventListener(name, handler) { handlers[name] = handler; },
+      click(extra = {}) {
+        let prevented = false;
+        handlers.click({
+          button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false,
+          defaultPrevented: false,
+          preventDefault() { prevented = true; },
+          ...extra
+        });
+        return prevented;
+      }
+    };
+  });
+
+  const window = {
+    addEventListener(name, handler) { windowListeners.set(name, handler); },
+    removeEventListener(name, handler) {
+      if (windowListeners.get(name) === handler) windowListeners.delete(name);
+    }
+  };
+
+  vm.runInNewContext(source, {
+    window,
+    document: {
+      querySelector: selector => selector === '#poster-lightbox' ? dialog : null,
+      querySelectorAll: selector => selector === '#research .publication-thumbnail' ? links : []
+    }
+  });
+
+  return {
+    dialog, image, closeButton, links,
+    hasWheelListener: () => windowListeners.has('wheel'),
+    clickDialog(target, button = 0) { dialogListeners.click({ target, button }); },
+    pressKey(key) { dialogListeners.keydown({ key }); },
+    wheel() {
+      let prevented = false;
+      windowListeners.get('wheel')?.({ preventDefault() { prevented = true; } });
+      return prevented;
+    }
+  };
+}
+
+const h = createHarness();
+assert.equal(h.dialog.open, false);
+assert.equal(h.hasWheelListener(), false);
+
+// Modifier clicks and middle clicks keep browser default behavior.
+assert.equal(h.links[0].click({ ctrlKey: true }), false);
+assert.equal(h.links[0].click({ metaKey: true }), false);
+assert.equal(h.links[0].click({ button: 1 }), false);
+assert.equal(h.dialog.open, false);
+
+// Plain click on left thumbnail opens centered modal with cached 3000x1688 asset.
+assert.equal(h.links[0].click(), true);
+assert.equal(h.dialog.open, true);
+assert.equal(h.image.src, '/images/publications/FOSCA.png');
+assert.equal(h.image.alt, 'FOSCA research poster');
+assert.equal(h.hasWheelListener(), true);
+
+// 1. Close by clicking blurred backdrop (event target === dialog).
+h.clickDialog(h.dialog);
+assert.equal(h.dialog.open, false);
+assert.equal(h.hasWheelListener(), false);
+
+// 2. Close by clicking top-right close button.
+h.links[1].click();
+assert.equal(h.image.src, '/images/publications/SAWG.png');
+h.clickDialog(h.closeButton);
+assert.equal(h.dialog.open, false);
+
+// 3. Close by clicking the enlarged poster image itself (right-click does not close).
+h.links[2].click();
+h.clickDialog(h.image, 2);
+assert.equal(h.dialog.open, true);
+h.clickDialog(h.image, 0);
+assert.equal(h.dialog.open, false);
+
+// 4. Close by pressing Escape.
+h.links[0].click();
+h.pressKey('Escape');
+assert.equal(h.dialog.open, false);
+assert.equal(h.hasWheelListener(), false);
+
+// 5. Close by scrolling mouse wheel, intercepting scroll-through on the closing event.
+h.links[1].click();
+assert.equal(h.wheel(), true);
+assert.equal(h.dialog.open, false);
+assert.equal(h.hasWheelListener(), false);
+assert.equal(h.wheel(), false);
+
+// Verify index.html keeps right-side Poster buttons opening 25MB originals in a new tab.
+const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+const posterButtons = [...html.matchAll(/<a href="\/files\/Poster\/[^"]+\.png"[^>]*>Poster<\/a>/g)];
+assert.equal(posterButtons.length, 3);
+posterButtons.forEach(([tag]) => {
+  assert.match(tag, /target="_blank"/);
+  assert.doesNotMatch(tag, /publication-thumbnail/);
+});
+console.log('PASS: thumbnail modal preview, modifier-click passthrough, 5 close modes, wheel interception, and Poster button preservation.');

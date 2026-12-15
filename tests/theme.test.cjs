@@ -19,7 +19,7 @@ function load({ dark = false, saved = null, blocked = false, animated = false, r
   const document = {
     documentElement: root,
     querySelector: selector => selector.startsWith('meta') ? meta : button,
-    addEventListener: (_, handler) => { listeners.ready = handler; }
+    addEventListener: (name, handler) => { listeners[name] = handler; }
   };
   if (animated) document.startViewTransition = update => {
     const animation = { update, ready: Promise.resolve(), skipped: false,
@@ -42,10 +42,11 @@ function load({ dark = false, saved = null, blocked = false, animated = false, r
     }
   });
   const initialTheme = root.dataset.theme;
-  listeners.ready();
+  listeners.DOMContentLoaded();
   return {
     root, meta, button, initialTheme, animations, decodedImages,
     click: () => listeners.click(),
+    setLang(lang) { root.lang = lang; listeners['site:languagechange']?.(); },
     system: dark => listeners.system({ matches: dark }),
     saved: () => saved,
     async flush(reverse = false) {
@@ -70,8 +71,12 @@ for (const dark of [false, true]) {
   const selected = dark ? 'dark' : 'light';
   assert.equal(page.root.dataset.theme, selected);
   assert.equal(page.saved(), selected);
-  assert.equal(page.button.attributes['aria-label'], dark ? '切换为亮色主题' : '切换为暗色主题');
+  assert.equal(page.button.attributes['aria-label'], dark ? 'Switch to light theme' : 'Switch to dark theme');
   assert.equal(page.button.title, page.button.attributes['aria-label']);
+  page.setLang('zh-CN');
+  assert.equal(page.button.attributes['aria-label'], dark ? '切换为亮色主题' : '切换为暗色主题');
+  page.setLang('en');
+  assert.equal(page.button.attributes['aria-label'], dark ? 'Switch to light theme' : 'Switch to dark theme');
   assert.equal(page.meta.content, dark ? '#1b2028' : '#ffffff');
   page.system(!dark);
   assert.equal(page.root.dataset.theme, selected);
@@ -111,7 +116,7 @@ for (const dark of [false, true]) {
   await page.flush();
   assert.equal(page.root.dataset.theme, 'dark');
   assert.equal(page.saved(), 'dark');
-  assert.equal(page.button.attributes['aria-label'], '切换为亮色主题');
+  assert.equal(page.button.attributes['aria-label'], 'Switch to light theme');
 
   const minimal = load({ animated: true });
   minimal.system(true);

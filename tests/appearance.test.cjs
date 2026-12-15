@@ -7,7 +7,7 @@ const source = fs.readFileSync(path.join(__dirname, '../assets/js/appearance.js'
 function load({ saved = null, blocked = false, theme = 'light', chromium = true, animated = false, reduced = false, imageError = false, combined = false } = {}) {
   const root = { dataset: { theme } };
   const listeners = {};
-  const ready = [], animations = [], decodedImages = [];
+  const ready = [], languageListeners = [], animations = [], decodedImages = [];
   let savedTheme = null;
   const slider = {
     parentElement: { hidden: true }, attributes: {}, value: '0',
@@ -21,7 +21,10 @@ function load({ saved = null, blocked = false, theme = 'light', chromium = true,
   const document = {
     documentElement: root,
     querySelector: selector => selector === '#appearance' ? slider : selector.startsWith('meta') ? {} : themeButton,
-    addEventListener: (_, handler) => { ready.push(handler); }
+    addEventListener: (name, handler) => {
+      if (name === 'DOMContentLoaded') ready.push(handler);
+      else if (name === 'site:languagechange') languageListeners.push(handler);
+    }
   };
   if (animated) document.startViewTransition = update => {
     animations.at(-1)?.skipTransition(); // A new document transition skips the previous animation, but not its callback.
@@ -53,6 +56,7 @@ function load({ saved = null, blocked = false, theme = 'light', chromium = true,
   return {
     root, slider, initial, animations, decodedImages, saved: () => saved, savedTheme: () => savedTheme,
     select(value) { slider.value = value; listeners.input(); },
+    setLang(lang) { root.lang = lang; languageListeners.forEach(fn => fn()); },
     themeClick: () => listeners.themeClick(),
     async flush(reverse = false) {
       await new Promise(setImmediate);
@@ -67,11 +71,15 @@ for (const theme of ['light', 'dark']) {
   const page = load({ theme });
   assert.equal(page.initial, 'minimal');
   assert.equal(page.slider.parentElement.hidden, false);
-  assert.equal(page.slider.attributes['aria-valuetext'], '极简主题');
+  assert.equal(page.slider.attributes['aria-valuetext'], 'Minimal');
   page.select('1');
   assert.equal(page.root.dataset.style, 'liquid');
   assert.equal(page.root.dataset.theme, theme);
+  assert.equal(page.slider.attributes['aria-valuetext'], 'Liquid');
+  page.setLang('zh-CN');
   assert.equal(page.slider.attributes['aria-valuetext'], '液态主题');
+  page.setLang('en');
+  assert.equal(page.slider.attributes['aria-valuetext'], 'Liquid');
   assert.equal(page.saved(), 'liquid');
   const reloaded = load({ saved: page.saved(), theme });
   assert.equal(reloaded.initial, 'liquid');
@@ -97,7 +105,7 @@ assert.equal(load({ chromium: false }).root.dataset.refraction, undefined);
     await page.flush();
     assert.equal(page.root.dataset.style, 'liquid');
     assert.equal(page.root.dataset.theme, theme);
-    assert.equal(page.slider.attributes['aria-valuetext'], '液态主题');
+    assert.equal(page.slider.attributes['aria-valuetext'], 'Liquid');
     assert.deepEqual(page.decodedImages, ['/images/themes/liquid-desert.svg', '/images/themes/liquid-stars.svg']);
     page.select('0');
     assert.equal(page.root.dataset.style, 'liquid');

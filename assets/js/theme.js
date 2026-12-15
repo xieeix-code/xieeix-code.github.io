@@ -13,14 +13,23 @@
     if (saved === 'light' || saved === 'dark') preference = saved;
   } catch { /* Theme switching also works when browser storage is unavailable. */ }
 
+  function isChinese() {
+    return Boolean(root.lang && root.lang.toLowerCase().startsWith('zh'));
+  }
+
+  function updateButtonLabel(theme) {
+    if (!button) return;
+    const label = isChinese()
+      ? (theme === 'dark' ? '切换为亮色主题' : '切换为暗色主题')
+      : (theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+
   function applyTheme(theme) {
     root.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#1b2028' : '#ffffff';
-    if (button) {
-      const label = theme === 'dark' ? '切换为亮色主题' : '切换为暗色主题';
-      button.setAttribute('aria-label', label);
-      button.title = label;
-    }
+    updateButtonLabel(theme);
   }
 
   async function changeTheme(theme) {
@@ -57,5 +66,6 @@
       changeTheme(preference);
       try { localStorage.setItem('theme', preference); } catch { /* Keep the selection for this page. */ }
     });
+    document.addEventListener('site:languagechange', () => updateButtonLabel(root.dataset.theme));
   });
 })();
