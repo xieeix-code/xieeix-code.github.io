@@ -379,6 +379,29 @@
     }
   }
 
+  /* WebGL2 GlassCard surface for Liquid Light large modules (fallback stays on liquid.css above). */
+  :where(:root[data-style="liquid"]:not([data-theme="dark"]) [data-glass-host]) {
+    position: relative;
+  }
+  :root[data-style="liquid"]:not([data-theme="dark"]) [data-glass-host] {
+    isolation: isolate;
+  }
+  :root[data-style="liquid"]:not([data-theme="dark"]) .liquid-glass-canvas {
+    position: absolute;
+    z-index: -1;
+    max-width: none;
+    pointer-events: none;
+  }
+  :root[data-style="liquid"]:not([data-theme="dark"]) :is(.profile, .intro, .research-summary, #research .entry, #projects .entry)[data-glass-ready],
+  :root[data-style="liquid"]:not([data-theme="dark"]) :is(.profile, .intro, .research-summary, #research .entry, #projects .entry)[data-glass-ready]:is(:hover, :focus-within) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: 0 16.5px 36px rgb(0 0 0 / 8%), 0 26.4px 55.9px rgb(0 0 0 / 8%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transform: none;
+  }
+
   @media (min-width: 761px) and (max-height: 820px) {
     [data-style="liquid"] .avatar { width: 144px; height: 144px; margin-bottom: 12px; }
     [data-style="liquid"] .profile-links { margin-top: 14px; gap: 10px; }
