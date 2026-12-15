@@ -3,11 +3,25 @@
   if (!dialog || typeof dialog.showModal !== 'function') return;
   const image = dialog.querySelector('.poster-lightbox-image');
   const thumbnails = document.querySelectorAll('#research .publication-thumbnail');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let activeTrigger = null;
+
+  function syncSource(link) {
+    if (!link) return;
+    const from = link.getBoundingClientRect();
+    const to = dialog.getBoundingClientRect();
+    if (!to.width || !to.height) return;
+    const x = from.left - to.left + (from.width - to.width) / 2;
+    const y = from.top - to.top + (from.height - to.height) / 2;
+    dialog.style.setProperty('--poster-source',
+      `translate(${x}px, ${y}px) scale(${from.width / to.width}, ${from.height / to.height})`);
+  }
 
   async function close(event) {
     if (!dialog.open) return;
     event.preventDefault();
     if (dialog.classList.contains('is-closing')) return;
+    if (!reducedMotion.matches) syncSource(activeTrigger);
     dialog.classList.add('is-closing');
     // The dialog and its backdrop stay in the top layer until the exit finishes.
     const animations = dialog.getAnimations?.();
@@ -26,16 +40,12 @@
       const src = thumb?.currentSrc || thumb?.getAttribute('src') || link.getAttribute('href');
       if (!src) return;
       event.preventDefault();
+      activeTrigger = link;
       image.src = src;
       image.alt = thumb?.alt || '';
       dialog.showModal();
-      if (document.documentElement.dataset.style === 'liquid' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const from = link.getBoundingClientRect();
-        const to = dialog.getBoundingClientRect();
-        const x = from.left - to.left + (from.width - to.width) / 2;
-        const y = from.top - to.top + (from.height - to.height) / 2;
-        dialog.style.setProperty('--poster-source',
-          `translate(${x}px, ${y}px) scale(${from.width / to.width}, ${from.height / to.height})`);
+      if (!reducedMotion.matches) {
+        syncSource(link);
         dialog.classList.add('is-launching');
         void dialog.offsetWidth;
         dialog.classList.remove('is-launching');
@@ -53,6 +63,7 @@
   });
   dialog.addEventListener('cancel', close);
   dialog.addEventListener('close', () => {
+    activeTrigger = null;
     dialog.classList.remove('is-closing');
     window.removeEventListener('wheel', close);
   });

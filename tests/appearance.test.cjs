@@ -96,21 +96,22 @@ assert.equal(load({ saved: 'invalid' }).initial, 'minimal');
 const blocked = load({ blocked: true });
 blocked.select('liquid');
 assert.equal(blocked.root.dataset.style, 'liquid');
-assert.equal(load().root.dataset.refraction, 'svg');
-assert.equal(load({ chromium: false }).root.dataset.refraction, undefined);
+assert.equal(load().root.dataset.refraction, undefined);
 (async () => {
   assert.equal(load({ saved: 'liquid', animated: true }).animations.length, 0);
   for (const theme of ['light', 'dark']) {
     const page = load({ animated: true, theme });
     page.select('liquid');
     assert.equal(page.root.dataset.style, 'minimal'); // The old view stays in place until the snapshot callback.
+    assert.deepEqual(page.pressed(), ['liquid']); // Button pill responds immediately on click.
     assert.equal(page.saved(), 'liquid');
     await page.flush();
     assert.equal(page.root.dataset.style, 'liquid');
     assert.equal(page.root.dataset.theme, theme);
     assert.deepEqual(page.pressed(), ['liquid']);
-    assert.deepEqual(page.decodedImages, ['/images/themes/liquid-mountains.webp', '/images/themes/liquid-stars.svg']);
+    assert.deepEqual([...page.decodedImages].sort(), ['/images/themes/liquid-mountains.webp', '/images/themes/liquid-stars.svg']);
     page.select('minimal');
+    assert.deepEqual(page.pressed(), ['minimal']);
     assert.equal(page.root.dataset.style, 'liquid');
     await page.flush();
     assert.equal(page.root.dataset.style, 'minimal');
@@ -124,6 +125,7 @@ assert.equal(load({ chromium: false }).root.dataset.refraction, undefined);
     assert.equal(page.root.dataset.style, 'liquid'); // A skipped snapshot callback cannot restore an old selection.
     assert.deepEqual(page.pressed(), ['liquid']);
     assert.equal(page.saved(), 'liquid');
+    assert.equal(page.decodedImages.length, 2); // Cached scenes are never decoded twice on repeat toggles.
   }
   const reduced = load({ animated: true, reduced: true });
   reduced.select('liquid');

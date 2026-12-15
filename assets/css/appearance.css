@@ -1,5 +1,4 @@
 /* Sticky navigation and shared two-button controls. */
-.liquid-filter-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 .site-updated { display: inline-flex; align-items: center; }
 .nav { position: relative; justify-content: flex-start; gap: 10px; }
 .nav-links { flex: none; gap: 8px; margin-left: auto; }

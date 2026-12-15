@@ -26,18 +26,24 @@ function createHarness(style = 'minimal', reduced = false) {
     showModal() { this.open = true; },
     close() { this.open = false; dialogListeners.close?.(); }
   };
-  const links = ['FOSCA', 'SAWG', 'ALDPGA'].map(name => {
+  const links = [
+    ['FOSCA', '/images/publications/FOSCA.png'],
+    ['SAWG', '/images/publications/ALDPGA-SAWG.png'],
+    ['ALDPGA', '/images/publications/ALDPGA-SAWG.png']
+  ].map(([name, asset]) => {
     const handlers = {};
+    let rect = { left: 80, top: 120, width: 400, height: 225 };
     const thumb = {
-      currentSrc: `/images/publications/${name}.png`,
+      currentSrc: asset,
       alt: `${name} research poster`,
-      getAttribute: attr => attr === 'src' ? `/images/publications/${name}.png` : null
+      getAttribute: attr => attr === 'src' ? asset : null
     };
     return {
       handlers,
-      getBoundingClientRect: () => ({ left: 80, top: 120, width: 400, height: 225 }),
+      setRect(next) { rect = next; },
+      getBoundingClientRect: () => rect,
       querySelector: () => thumb,
-      getAttribute: attr => attr === 'href' ? `/images/publications/${name}.png` : null,
+      getAttribute: attr => attr === 'href' ? asset : null,
       addEventListener(name, handler) { handlers[name] = handler; },
       click(extra = {}) {
         let prevented = false;
@@ -86,10 +92,15 @@ function createHarness(style = 'minimal', reduced = false) {
   };
 }
 
-for (const reduced of [true, false]) {
-  const page = createHarness('liquid', reduced);
-  page.links[0].click();
-  assert.equal(page.dialog.style['--poster-source'], reduced ? undefined : 'translate(-220px, -92.5px) scale(0.5, 0.5)');
+for (const style of ['minimal', 'liquid']) {
+  for (const reduced of [true, false]) {
+    const page = createHarness(style, reduced);
+    page.links[0].click();
+    assert.equal(page.dialog.style['--poster-source'], reduced ? undefined : 'translate(-220px, -92.5px) scale(0.5, 0.5)');
+    page.links[0].setRect({ left: 40, top: 200, width: 200, height: 112.5 });
+    page.clickDialog(page.dialog);
+    assert.equal(page.dialog.style['--poster-source'], reduced ? undefined : 'translate(-360px, -68.75px) scale(0.25, 0.25)');
+  }
 }
 
 const h = createHarness();
@@ -116,7 +127,7 @@ assert.equal(h.hasWheelListener(), false);
 
 // 2. Close by clicking top-right close button.
 h.links[1].click();
-assert.equal(h.image.src, '/images/publications/SAWG.png');
+assert.equal(h.image.src, '/images/publications/ALDPGA-SAWG.png');
 h.clickDialog(h.closeButton);
 assert.equal(h.dialog.open, false);
 
@@ -140,14 +151,22 @@ assert.equal(h.dialog.open, false);
 assert.equal(h.hasWheelListener(), false);
 assert.equal(h.wheel(), false);
 
-// Verify index.html keeps right-side Poster buttons opening 25MB originals in a new tab.
+// Verify index.html points right-side Poster buttons to existing PDF files and deduplicates thumbnails.
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-const posterButtons = [...html.matchAll(/<a href="\/files\/Poster\/[^"]+\.png"[^>]*>Poster<\/a>/g)];
+const posterButtons = [...html.matchAll(/<a href="(\/files\/Poster\/[^"]+\.pdf)"[^>]*>Poster<\/a>/g)];
 assert.equal(posterButtons.length, 3);
-posterButtons.forEach(([tag]) => {
+assert.deepEqual(posterButtons.map(m => m[1]), [
+  '/files/Poster/FOSCA.pdf',
+  '/files/Poster/ALDPGA%26SAWG.pdf',
+  '/files/Poster/ALDPGA%26SAWG.pdf'
+]);
+posterButtons.forEach(([tag, href]) => {
   assert.match(tag, /target="_blank"/);
   assert.doesNotMatch(tag, /publication-thumbnail/);
+  const diskPath = path.join(__dirname, '..', decodeURIComponent(href));
+  assert(fs.existsSync(diskPath), `Missing PDF on disk: ${diskPath}`);
 });
+assert(!html.includes('/images/publications/SAWG.png') && !html.includes('/images/publications/ALDPGA.png'));
 
 // With motion enabled the modal remains active, even through repeated dismissals.
 (async () => {

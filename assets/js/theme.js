@@ -2,6 +2,7 @@
   const root = document.documentElement;
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const preparedScenes = new Map();
   let preference = null;
   let button;
   let transition;
@@ -41,9 +42,15 @@
       return;
     }
     if (root.dataset.style === 'liquid') {
-      const background = new Image();
-      background.src = theme === 'dark' ? '/images/themes/liquid-stars.svg' : '/images/themes/liquid-mountains.webp';
-      try { await background.decode(); } catch { /* A missing image must not prevent theme switching. */ }
+      const src = theme === 'dark' ? '/images/themes/liquid-stars.svg' : '/images/themes/liquid-mountains.webp';
+      let pending = preparedScenes.get(src);
+      if (!pending) {
+        const background = new Image();
+        background.src = src;
+        pending = background.decode().catch(() => {}).then(() => background);
+        preparedScenes.set(src, pending);
+      }
+      await pending;
     }
     if (version !== changeVersion) return;
     transition = document.startViewTransition(() => {

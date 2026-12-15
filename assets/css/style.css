@@ -650,16 +650,30 @@ footer { padding-top: 18px; border-top: 1px solid var(--line); color: var(--mute
   backdrop-filter: blur(14px) saturate(115%);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .poster-lightbox.is-closing,
-  .poster-lightbox.is-closing::backdrop {
-    animation: poster-exit .18s ease-in both;
+  .poster-lightbox[open] {
+    transition: transform .44s cubic-bezier(.22, 1, .36, 1), opacity .18s ease-out;
   }
-  .poster-lightbox.is-closing::backdrop { animation-name: backdrop-exit; }
-  @keyframes poster-exit {
-    to { opacity: 0; transform: scale(.96); }
+  .poster-lightbox[open]::backdrop {
+    transition: opacity .36s ease-out;
   }
-  @keyframes backdrop-exit {
-    to { opacity: 0; }
+  .poster-lightbox:is(.is-launching, .is-closing) {
+    transform: var(--poster-source);
+    opacity: 0;
+  }
+  .poster-lightbox:is(.is-launching, .is-closing)::backdrop,
+  .poster-lightbox:is(.is-launching, .is-closing) .poster-lightbox-close {
+    opacity: 0;
+  }
+  .poster-lightbox[open].is-launching,
+  .poster-lightbox[open].is-launching::backdrop,
+  .poster-lightbox[open].is-launching .poster-lightbox-close {
+    transition: none;
+  }
+  .poster-lightbox[open].is-closing {
+    transition: transform .36s cubic-bezier(.4, 0, .2, 1), opacity .14s .22s ease-in;
+  }
+  .poster-lightbox[open].is-closing::backdrop {
+    transition-duration: .34s;
   }
 }
 .poster-lightbox-image {
@@ -692,7 +706,7 @@ footer { padding-top: 18px; border-top: 1px solid var(--line); color: var(--mute
   font: 600 20px/1 var(--sans);
   cursor: pointer;
   box-shadow: 0 6px 18px rgb(0 0 0 / 26%);
-  transition: transform .18s ease, background-color .18s ease;
+  transition: transform .18s ease, background-color .18s ease, opacity .14s ease;
 }
 .poster-lightbox-close:focus-visible {
   outline: 2px solid #fff;
