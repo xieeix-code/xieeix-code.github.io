@@ -1,5 +1,10 @@
-// WebGL2 Liquid Glass cards for Liquid Light theme (large content modules only).
-// Powered by the standalone WebGL2 engine extracted from @thegw/liquidglass-vue (MIT).
+// Liquid theme WebGL2 enhancements (Minimal theme stays untouched):
+// 1. Liquid Light large cards -> WebGL2 GlassCard (exact user optics, reduced swell, zero press light)
+//    with fixed underlay anchoring for overflow-clipped hosts (.profile) so no scrollbars/blank area appear.
+// 2. Liquid Light & Dark:
+//    - Theme toggle (.theme-toggle) -> SweepPage circular wave transition
+//    - Language switch (.language-switch) -> GlassTabs WebGL2 travel lens (exact 154x40 size)
+//    - Search popup (#search-toggle / #search-panel) -> GlassSelect WebGL2 gooey popup surface
 
 const TARGET_SELECTOR = '.profile, .intro, .research-summary, #research .entry, #projects .entry';
 const SCENE_SRC = '/images/themes/liquid-mountains.webp';
@@ -39,6 +44,19 @@ export const CARD_CONFIG = Object.freeze({
   pointerLight: false
 });
 
+export const SWEEP_CONFIG = Object.freeze({
+  from: 'center',
+  run: 1200,
+  tight: 12,
+  curve: 0.24,
+  alpha: 0.92,
+  swell: 1.00
+});
+
+export function isLiquid(root = document.documentElement) {
+  return root.dataset.style === 'liquid';
+}
+
 export function isLiquidLight(root = document.documentElement) {
   return root.dataset.style === 'liquid' && root.dataset.theme !== 'dark';
 }
@@ -72,7 +90,7 @@ function parseRadius(value, w, h) {
   return value.endsWith('%') ? (Math.min(w, h) * parseFloat(value)) / 100 : parseFloat(value) || 0;
 }
 
-function mountCard(host, engineMod, getWallpaper) {
+function mountCard(host, engineMod, getWallpaper, getUnderlay) {
   const engine = engineMod.getGlassEngine();
   if (!engine) return null;
 
@@ -84,9 +102,22 @@ function mountCard(host, engineMod, getWallpaper) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
+  const csInit = getComputedStyle(host);
+  // Scroll containers like .profile (overflow-y: auto) cannot hold an overflowing shadow canvas
+  // without spawning scrollbars and blank scroll space, so anchor their canvas in a fixed underlay.
+  const useUnderlay = csInit.overflowX !== 'visible' || csInit.overflowY !== 'visible';
+  let anchor = null;
+
   host.dataset.glassHost = '';
-  // Prepend keeps p:last-child rules in .intro and .research-summary intact.
-  host.prepend(canvas);
+  if (useUnderlay) {
+    anchor = document.createElement('div');
+    anchor.className = 'liquid-glass-anchor';
+    anchor.appendChild(canvas);
+    getUnderlay().appendChild(anchor);
+  } else {
+    // Prepend keeps p:last-child rules in .intro and .research-summary intact.
+    host.prepend(canvas);
+  }
 
   let w = 0;
   let h = 0;
@@ -100,7 +131,17 @@ function mountCard(host, engineMod, getWallpaper) {
   const hoverY = { x: 0, v: 0 };
   const growSpring = { x: 1, v: 0 };
 
+  function syncAnchorRect() {
+    if (!anchor) return;
+    const rect = host.getBoundingClientRect();
+    anchor.style.left = `${rect.left}px`;
+    anchor.style.top = `${rect.top}px`;
+    anchor.style.width = `${rect.width}px`;
+    anchor.style.height = `${rect.height}px`;
+  }
+
   const wakeDirty = () => {
+    syncAnchorRect();
     view.dirty = true;
     engine.wake();
   };
@@ -136,6 +177,7 @@ function mountCard(host, engineMod, getWallpaper) {
       if (refresh) {
         w = host.offsetWidth;
         h = host.offsetHeight;
+        syncAnchorRect();
         const cs = getComputedStyle(host);
         const tl = parseRadius(cs.borderTopLeftRadius, w, h);
         const tr = parseRadius(cs.borderTopRightRadius, w, h);
@@ -149,7 +191,6 @@ function mountCard(host, engineMod, getWallpaper) {
       if (w < 2 || h < 2) return null;
 
       const scaleNow = Math.max(0.5, growSpring.x);
-      // Cap hover wobble in px so tall cards (.profile) stay as subtle as compact cards.
       const wobblePx = Math.min(h * swell.hoverGrow, swell.maxGrowPx) / scaleNow;
       const hx = w / 2 + wobblePx * hoverX.x;
       const hy = h / 2 + wobblePx * hoverY.x;
@@ -161,7 +202,7 @@ function mountCard(host, engineMod, getWallpaper) {
       const shadowOff = 22 * 0.5;
       const padBottom = Math.max(
         padTop,
-        Math.round(h * Math.max(0.28, ((shadowOff * 1.6 + shadowSoft * 1.5) / DESIGN_UNIT) + 0.08) + 4)
+        Math.min(72, Math.round(h * Math.max(0.28, ((shadowOff * 1.6 + shadowSoft * 1.5) / DESIGN_UNIT) + 0.08) + 4))
       );
       const canvasW = w + 2 * padX;
       const canvasH = h + padTop + padBottom;
@@ -172,8 +213,8 @@ function mountCard(host, engineMod, getWallpaper) {
       const rect = host.getBoundingClientRect();
 
       return {
-        left: -padX - host.clientLeft,
-        top: -padTop - host.clientTop,
+        left: useUnderlay ? -padX : -padX - host.clientLeft,
+        top: useUnderlay ? -padTop : -padTop - host.clientTop,
         width: canvasW,
         height: canvasH,
         unit,
@@ -296,6 +337,7 @@ function mountCard(host, engineMod, getWallpaper) {
 
   return {
     repaint() {
+      syncAnchorRect();
       if (!view.visible) return;
       view.repaint = true;
       engine.wake();
@@ -310,7 +352,8 @@ function mountCard(host, engineMod, getWallpaper) {
       ro.disconnect();
       host.removeEventListener('pointerenter', onEnter);
       host.removeEventListener('pointerleave', onLeave);
-      canvas.remove();
+      if (anchor) anchor.remove();
+      else canvas.remove();
       delete host.dataset.glassReady;
       delete host.dataset.glassHost;
       host.style.scale = '';
@@ -318,67 +361,571 @@ function mountCard(host, engineMod, getWallpaper) {
   };
 }
 
+// GlassTabs WebGL2 travel lens mounted onto .language-switch (exact 154x40 dimensions preserved).
+function mountGlassTabs(container, engineMod) {
+  const engine = engineMod.getGlassEngine();
+  if (!engine || !container) return null;
+
+  const { stepSpring, SPRINGS, clamp, lerp, paintAround, resolveSurface } = engineMod;
+  const buttons = [...container.querySelectorAll('button')];
+  if (buttons.length < 2) return null;
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'glass-tabs-lens';
+  canvas.setAttribute('aria-hidden', 'true');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  container.dataset.glassTabs = '';
+  container.prepend(canvas);
+
+  const highlights = new Map();
+  buttons.forEach(btn => {
+    const hl = document.createElement('span');
+    hl.className = 'glass-tab-highlight';
+    hl.setAttribute('aria-hidden', 'true');
+    hl.dataset.glassHighlight = '';
+    btn.prepend(hl);
+    highlights.set(btn, hl);
+  });
+
+  function syncHighlights() {
+    buttons.forEach(btn => {
+      const hl = highlights.get(btn);
+      const active = btn.getAttribute('aria-pressed') === 'true';
+      hl.hidden = !active;
+      if (active) hl.dataset.glassHighlight = '';
+      else delete hl.dataset.glassHighlight;
+    });
+  }
+  syncHighlights();
+
+  const BASE_H = 80;
+  const UNIT_SCALE = (BASE_H * 1.35) / 120;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  let target = null;
+  let active = false;
+  let pressing = false;
+  let pointerId = -1;
+  let dragX = null;
+  let moved = false;
+  let startX = 0;
+  let wasTraveling = false;
+  let hlColor = [1, 1, 1];
+  let surfColor = [1, 1, 1];
+  let trackBg = [1, 1, 1];
+  let activeTextColor = '#07192c';
+
+  const sx = { x: 0, v: 0 };
+  const sy = { x: 0, v: 0 };
+  const sw = { x: 0, v: 0 };
+  const sh = { x: 0, v: 0 };
+  const lift = { x: 0, v: 0 };
+
+  const snapTo = (rect) => {
+    sx.x = rect.x;
+    sy.x = rect.y;
+    sw.x = rect.w;
+    sh.x = rect.h;
+    sx.v = sy.v = sw.v = sh.v = 0;
+  };
+
+  const measureItems = () => {
+    const hostRect = container.getBoundingClientRect();
+    return buttons.map(btn => {
+      const r = btn.getBoundingClientRect();
+      return {
+        el: btn,
+        x: r.left - hostRect.left + r.width / 2,
+        y: r.top - hostRect.top + r.height / 2,
+        w: r.width,
+        h: r.height
+      };
+    });
+  };
+
+  const nearestItem = (px, items = measureItems()) => {
+    let best = items[0];
+    let bestDist = Infinity;
+    for (const item of items) {
+      const d = Math.abs(item.x - px);
+      if (d < bestDist) {
+        bestDist = d;
+        best = item;
+      }
+    }
+    return best;
+  };
+
+  const measureActive = () => {
+    const btn = buttons.find(b => b.getAttribute('aria-pressed') === 'true') || buttons[0];
+    const hostRect = container.getBoundingClientRect();
+    const r = btn.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return null;
+    const hl = highlights.get(btn);
+    const hlRgb = engine.resolveColor(getComputedStyle(hl).backgroundColor);
+    hlColor = [hlRgb[0], hlRgb[1], hlRgb[2]];
+    const surfRgb = engine.resolveColor(resolveSurface(container.parentElement));
+    surfColor = [surfRgb[0], surfRgb[1], surfRgb[2]];
+    const trackRgb = engine.resolveColor(getComputedStyle(container).backgroundColor);
+    trackBg = [
+      lerp(surfRgb[0], trackRgb[0], trackRgb[3]),
+      lerp(surfRgb[1], trackRgb[1], trackRgb[3]),
+      lerp(surfRgb[2], trackRgb[2], trackRgb[3])
+    ];
+    if (!active) activeTextColor = getComputedStyle(btn).color;
+    return {
+      x: r.left - hostRect.left + r.width / 2,
+      y: r.top - hostRect.top + r.height / 2,
+      w: r.width,
+      h: r.height
+    };
+  };
+
+  function paintLabels(back, front) {
+    const hostRect = container.getBoundingClientRect();
+    for (const btn of buttons) {
+      const cs = getComputedStyle(btn);
+      const r = btn.getBoundingClientRect();
+      const text = btn.textContent.trim();
+      if (!text) continue;
+      for (const [c, col] of [[back, cs.color], [front, activeTextColor]]) {
+        c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillStyle = col;
+        c.fillText(text, r.left - hostRect.left + r.width / 2, r.top - hostRect.top + r.height / 2 + 0.5);
+      }
+    }
+  }
+
+  function settle() {
+    active = false;
+    lift.x = lift.v = 0;
+    wasTraveling = false;
+    if (target) snapTo(target);
+    delete container.dataset.glassMoving;
+    delete container.dataset.glassTraveling;
+    view.dirty = true;
+  }
+
+  const view = {
+    canvas,
+    ctx,
+    dirty: false,
+    visible: true,
+    step(dt, reduced) {
+      if (!active || !target) return false;
+      if (reduced) {
+        settle();
+        return false;
+      }
+      let goal = target;
+      if (dragX !== null) {
+        const items = measureItems();
+        const xs = items.map(i => i.x);
+        const clampedX = clamp(dragX, Math.min(...xs), Math.max(...xs));
+        const near = nearestItem(clampedX, items);
+        goal = { x: clampedX, y: near.y, w: near.w, h: near.h };
+      }
+      const spring = dragX !== null ? SPRINGS.drag : SPRINGS.slide;
+      const m1 = stepSpring(sx, goal.x, spring, dt);
+      const m2 = stepSpring(sy, goal.y, spring, dt);
+      const m3 = stepSpring(sw, goal.w, spring, dt);
+      const m4 = stepSpring(sh, goal.h, spring, dt);
+      const traveling = dragX === null && Math.abs(sx.x - goal.x) > target.w * 0.06;
+      if (wasTraveling && !traveling && !pressing) {
+        engine.light(view, { brief: true });
+      }
+      wasTraveling = traveling;
+      const lifted = pressing || traveling;
+      if (lifted && 'glassMoving' in container.dataset) container.dataset.glassTraveling = '';
+      else delete container.dataset.glassTraveling;
+      const m5 = stepSpring(lift, lifted ? 1 : 0, SPRINGS.press, dt);
+      const moving = m1 || m2 || m3 || m4 || m5;
+      if (!moving && !pressing && !engine.lit(view)) settle();
+      return moving;
+    },
+    lens() {
+      if (!active || !target) return null;
+      const lRaw = clamp(lift.x, -0.12, 1.15);
+      const l = clamp(lift.x);
+      const rest = 1 - l;
+      const padX = 16;
+      const maxH = Math.max(target.h, sh.x);
+      const padTop = Math.round(maxH * 0.3 + 6);
+      const padBottom = Math.round(maxH * 1.1 + 8);
+      const hostRect = container.getBoundingClientRect();
+      const unit = sh.x / BASE_H;
+      const hx = (sw.x / 2) * (1 + 0.12 * lRaw);
+      const hy = (sh.x / 2) * (1 + 0.35 * lRaw);
+      const bevel = lerp(BASE_H * 0.42, 62 * UNIT_SCALE, l);
+      return {
+        left: -padX,
+        top: -padTop,
+        width: container.offsetWidth + 2 * padX,
+        height: container.offsetHeight + padTop + padBottom,
+        unit,
+        cx: padX + sx.x,
+        cy: padTop + sy.x,
+        hx,
+        hy,
+        radius: 999,
+        bodyX: 0,
+        bevel,
+        shadow: 0.12 * lerp(0.55, 1, l),
+        shadowSoftness: 34 * UNIT_SCALE * lerp(0.6, 1, l),
+        shadowOffset: 22 * UNIT_SCALE * lerp(0.5, 1, l),
+        strength: l,
+        color: hlColor,
+        surface: surfColor,
+        edgeClear: 0,
+        refraction: {
+          paint(back, front) {
+            back.translate(padX, padTop);
+            front.translate(padX, padTop);
+            paintLabels(back, front);
+          },
+          refract: lerp(6, 37, l) * UNIT_SCALE * lerp(0.06, 1, l),
+          magnify: 0.12 * l,
+          dispersion: 0.12 * l,
+          blurCenter: lerp(0.35, 4, rest),
+          blurEdge: lerp(2.2, 4, rest),
+          frost: rest
+        },
+        cursorLight: true,
+        pointerLight: true,
+        reflection: {
+          height: maxH,
+          paint(around, reach) {
+            paintAround(
+              around,
+              document.body,
+              {
+                left: hostRect.left - padX,
+                top: hostRect.top - padTop,
+                width: container.offsetWidth + 2 * padX,
+                height: container.offsetHeight + padTop + padBottom
+              },
+              reach,
+              {
+                skip: el => el === canvas || el.hasAttribute('data-glass-skip'),
+                onStale: () => {
+                  view.dirty = true;
+                  engine.wake();
+                }
+              }
+            );
+          }
+        },
+        screenX: hostRect.left + sx.x,
+        screenY: hostRect.top + sy.x
+      };
+    },
+    drawn() {
+      if (active && !('glassMoving' in container.dataset)) {
+        container.dataset.glassMoving = '';
+        container.dataset.glassTraveling = '';
+      }
+    },
+    lost() {
+      pressing = false;
+      pointerId = -1;
+      dragX = null;
+      settle();
+    }
+  };
+
+  function updateTarget(animate) {
+    syncHighlights();
+    const prevColor = activeTextColor;
+    const prev = target;
+    const next = measureActive();
+    if (!next) return;
+    if (prev && Math.abs(next.x - prev.x) < 0.5 && Math.abs(next.w - prev.w) < 0.5) return;
+    if (!animate || !prev || reducedMotion.matches) {
+      target = next;
+      if (active && !pressing) settle();
+      return;
+    }
+    activeTextColor = prevColor;
+    if (!active) {
+      snapTo(prev);
+      active = true;
+    }
+    target = next;
+    engine.wake();
+  }
+
+  target = measureActive();
+
+  const onMove = (e) => {
+    if (e.pointerId !== pointerId) return;
+    const relX = e.clientX - container.getBoundingClientRect().left;
+    if (!moved && Math.abs(relX - startX) < 4) return;
+    moved = true;
+    dragX = relX;
+    engine.wake();
+  };
+
+  const onUp = (e) => {
+    if (e.pointerId !== pointerId) return;
+    pointerId = -1;
+    pressing = false;
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    if (moved && dragX !== null && e.type === 'pointerup') {
+      const hit = nearestItem(dragX);
+      if (hit && hit.el.getAttribute('aria-pressed') !== 'true') hit.el.click();
+    }
+    dragX = null;
+    engine.wake();
+  };
+
+  const onDown = (e) => {
+    if (e.button !== 0 || pointerId !== -1 || reducedMotion.matches || !target) return;
+    if (!e.target.closest('button')) return;
+    pressing = true;
+    pointerId = e.pointerId;
+    moved = false;
+    startX = e.clientX - container.getBoundingClientRect().left;
+    if (!active) {
+      snapTo(target);
+      active = true;
+    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    engine.wake();
+  };
+
+  container.addEventListener('pointerdown', onDown);
+  const mo = new MutationObserver(() => updateTarget(true));
+  buttons.forEach(btn => mo.observe(btn, { attributes: true, attributeFilter: ['aria-pressed'] }));
+
+  const ro = new ResizeObserver(() => {
+    if (!active) updateTarget(false);
+  });
+  ro.observe(container);
+
+  engine.add(view);
+
+  return {
+    destroy() {
+      engine.remove(view);
+      mo.disconnect();
+      ro.disconnect();
+      container.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      canvas.remove();
+      highlights.forEach(hl => hl.remove());
+      delete container.dataset.glassTabs;
+      delete container.dataset.glassMoving;
+      delete container.dataset.glassTraveling;
+    }
+  };
+}
+
+// GlassSelect WebGL2 gooey popup mounted onto #search-toggle & #search-panel in Liquid theme.
+function mountGlassSearchSelect(engineMod) {
+  const toggle = document.querySelector('#search-toggle');
+  const panel = document.querySelector('#search-panel');
+  if (!toggle || !panel || !engineMod.getGlassEngine()) return null;
+
+  if (!document.getElementById('liquid-glass-popup')) {
+    const style = document.createElement('style');
+    style.id = 'liquid-glass-popup';
+    style.textContent = engineMod.POPUP_CSS;
+    document.head.append(style);
+  }
+
+  const popup = engineMod.createGlassPopup(false, 'stretch', 'top');
+  const triggerCanvas = document.createElement('canvas');
+  triggerCanvas.className = 'liquid-popup-canvas';
+  triggerCanvas.setAttribute('aria-hidden', 'true');
+
+  const panelCanvas = document.createElement('canvas');
+  panelCanvas.className = 'liquid-popup-canvas';
+  panelCanvas.setAttribute('aria-hidden', 'true');
+
+  const holdEl = document.createElement('span');
+  holdEl.dataset.glassHold = '';
+  holdEl.setAttribute('aria-hidden', 'true');
+
+  const shadowEl = document.createElement('span');
+  shadowEl.dataset.glassCardShadow = '';
+  shadowEl.setAttribute('aria-hidden', 'true');
+
+  toggle.dataset.glassHost = '';
+  toggle.prepend(triggerCanvas);
+  const disposeTrigger = popup.setTrigger(triggerCanvas);
+
+  panel.dataset.glassPopup = '';
+  panel.dataset.glassSkip = '';
+  panel.dataset.side = 'bottom';
+  panel.prepend(panelCanvas, holdEl, shadowEl);
+  let disposePanel = null;
+
+  function syncOpenState() {
+    if (!panel.hidden) {
+      delete panel.dataset.closed;
+      panel.dataset.open = '';
+      if (!disposePanel) {
+        disposePanel = popup.setPanel(panelCanvas, holdEl, shadowEl);
+      }
+    } else {
+      delete panel.dataset.open;
+      panel.dataset.closed = '';
+      if (disposePanel) {
+        disposePanel();
+        disposePanel = null;
+      }
+    }
+  }
+
+  const mo = new MutationObserver(syncOpenState);
+  mo.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+  syncOpenState();
+
+  return {
+    destroy() {
+      mo.disconnect();
+      disposePanel?.();
+      disposeTrigger?.();
+      triggerCanvas.remove();
+      panelCanvas.remove();
+      holdEl.remove();
+      shadowEl.remove();
+      delete toggle.dataset.glassHost;
+      delete toggle.dataset.glassReady;
+      delete panel.dataset.glassPopup;
+      delete panel.dataset.glassSkip;
+      delete panel.dataset.side;
+      delete panel.dataset.open;
+      delete panel.dataset.closed;
+      delete panel.dataset.glassTone;
+      delete panel.dataset.glassOff;
+    }
+  };
+}
+
 export function initLiquidGlassCards() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const root = document.documentElement;
-  let active = [];
+  let activeCards = [];
+  let activeTabs = [];
+  let activeSearch = null;
+  let underlay = null;
   let enginePromise = null;
   let wallpaper = null;
-  let mounted = false;
-  let mountSeq = 0;
+  let cardsMounted = false;
+  let liquidUiMounted = false;
+  let syncSeq = 0;
+
+  function getUnderlay() {
+    if (underlay && underlay.isConnected) return underlay;
+    underlay = document.createElement('div');
+    underlay.className = 'liquid-glass-underlay';
+    underlay.setAttribute('aria-hidden', 'true');
+    document.body.prepend(underlay);
+    return underlay;
+  }
 
   function loadWallpaper() {
     if (wallpaper) return wallpaper;
     const img = new Image();
     img.src = SCENE_SRC;
-    const onReady = () => active.forEach(item => item.refresh());
+    const onReady = () => activeCards.forEach(item => item.refresh());
     img.addEventListener('load', onReady, { once: true });
     img.decode?.().then(onReady).catch(() => {});
     wallpaper = img;
     return img;
   }
 
-  const onScroll = () => active.forEach(item => item.repaint());
-  const onResize = () => active.forEach(item => item.refresh());
+  const onScroll = () => activeCards.forEach(item => item.repaint());
+  const onResize = () => activeCards.forEach(item => item.refresh());
 
-  function unmountAll() {
-    if (!mounted) return;
-    mounted = false;
+  function unmountCards() {
+    if (!cardsMounted) return;
+    cardsMounted = false;
     window.removeEventListener('scroll', onScroll);
     window.removeEventListener('resize', onResize);
     document.removeEventListener('site:languagechange', onResize);
-    active.forEach(item => item.destroy());
-    active = [];
-  }
-
-  async function mountAll() {
-    if (mounted) return;
-    const seq = ++mountSeq;
-    loadWallpaper();
-    try {
-      enginePromise ||= import('./liquid-glass-engine.js');
-      const engineMod = await enginePromise;
-      if (seq !== mountSeq || !isLiquidLight(root) || mounted) return;
-      if (!engineMod.getGlassEngine()) return;
-
-      const hosts = [...document.querySelectorAll(TARGET_SELECTOR)];
-      active = hosts.map(host => mountCard(host, engineMod, () => wallpaper)).filter(Boolean);
-      if (!active.length) return;
-      mounted = true;
-      window.addEventListener('scroll', onScroll, { passive: true });
-      window.addEventListener('resize', onResize, { passive: true });
-      document.addEventListener('site:languagechange', onResize);
-    } catch {
-      // Fall back silently to liquid.css backdrop-filter when WebGL2 or module load is unavailable.
+    activeCards.forEach(item => item.destroy());
+    activeCards = [];
+    if (underlay) {
+      underlay.remove();
+      underlay = null;
     }
   }
 
-  function sync() {
-    if (isLiquidLight(root)) {
-      mountAll();
-    } else {
-      mountSeq++;
-      unmountAll();
+  function unmountLiquidUi() {
+    if (!liquidUiMounted) return;
+    liquidUiMounted = false;
+    delete window.__liquidSweepTheme;
+    activeTabs.forEach(item => item.destroy());
+    activeTabs = [];
+    activeSearch?.destroy();
+    activeSearch = null;
+  }
+
+  async function sync() {
+    const seq = ++syncSeq;
+    const wantLiquid = isLiquid(root);
+    const wantCards = isLiquidLight(root);
+
+    if (!wantCards) unmountCards();
+    if (!wantLiquid) {
+      unmountLiquidUi();
+      return;
+    }
+
+    if (wantCards) loadWallpaper();
+
+    try {
+      enginePromise ||= import('./liquid-glass-engine.js');
+      const engineMod = await enginePromise;
+      if (seq !== syncSeq || !isLiquid(root)) return;
+
+      if (!liquidUiMounted) {
+        liquidUiMounted = true;
+        // Register SweepPage theme transition hook with user's exact parameters.
+        window.__liquidSweepTheme = (button, work, change) => engineMod.sweepPage({
+          ...engineMod.sweepFrom(button, SWEEP_CONFIG.from),
+          tune: {
+            run: SWEEP_CONFIG.run,
+            tight: SWEEP_CONFIG.tight,
+            curve: SWEEP_CONFIG.curve,
+            alpha: SWEEP_CONFIG.alpha,
+            swell: SWEEP_CONFIG.swell
+          },
+          work,
+          change
+        });
+        activeTabs = [...document.querySelectorAll('.appearance-switch, .language-switch')]
+          .map(el => mountGlassTabs(el, engineMod))
+          .filter(Boolean);
+        activeSearch = mountGlassSearchSelect(engineMod);
+      }
+
+      if (isLiquidLight(root) && !cardsMounted && engineMod.getGlassEngine()) {
+        const hosts = [...document.querySelectorAll(TARGET_SELECTOR)];
+        activeCards = hosts
+          .map(host => mountCard(host, engineMod, () => wallpaper, getUnderlay))
+          .filter(Boolean);
+        if (activeCards.length) {
+          cardsMounted = true;
+          window.addEventListener('scroll', onScroll, { passive: true });
+          window.addEventListener('resize', onResize, { passive: true });
+          document.addEventListener('site:languagechange', onResize);
+        }
+      }
+    } catch {
+      // Fall back silently to liquid.css when WebGL2 or module load is unavailable.
     }
   }
 

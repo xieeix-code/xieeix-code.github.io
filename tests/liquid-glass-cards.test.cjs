@@ -5,9 +5,9 @@ const { pathToFileURL } = require('node:url');
 
 (async () => {
   const modUrl = pathToFileURL(path.join(__dirname, '../assets/js/liquid-glass-cards.js')).href;
-  const { CARD_CONFIG, isLiquidLight, computeCoverRect } = await import(modUrl);
+  const { CARD_CONFIG, SWEEP_CONFIG, isLiquid, isLiquidLight, computeCoverRect } = await import(modUrl);
 
-  // Screenshot optical parameters + GlassCard defaults.
+  // Screenshot 1: GlassCard optical parameters + GlassCard defaults.
   assert.equal(CARD_CONFIG.material, 'clear');
   assert.equal(CARD_CONFIG.tint, 0);
   assert.equal(CARD_CONFIG.blur, 2);
@@ -24,12 +24,25 @@ const { pathToFileURL } = require('node:url');
   assert(CARD_CONFIG.swell.maxGrowPx > 0 && CARD_CONFIG.swell.maxGrowPx < 6);
   assert(CARD_CONFIG.swell.hoverScale > 1 && CARD_CONFIG.swell.hoverScale < 1.04);
 
-  // Strict Liquid Light activation guard.
+  // Screenshot 2: SweepPage exact parameters.
+  assert.deepEqual(SWEEP_CONFIG, {
+    from: 'center',
+    run: 1200,
+    tight: 12,
+    curve: 0.24,
+    alpha: 0.92,
+    swell: 1
+  });
+
+  // Theme activation guards: Minimal never activates Liquid UI or cards.
+  assert.equal(isLiquid({ dataset: { style: 'liquid', theme: 'light' } }), true);
+  assert.equal(isLiquid({ dataset: { style: 'liquid', theme: 'dark' } }), true);
+  assert.equal(isLiquid({ dataset: { style: 'minimal', theme: 'light' } }), false);
+  assert.equal(isLiquid({ dataset: { style: 'minimal', theme: 'dark' } }), false);
   assert.equal(isLiquidLight({ dataset: { style: 'liquid', theme: 'light' } }), true);
   assert.equal(isLiquidLight({ dataset: { style: 'liquid' } }), true);
   assert.equal(isLiquidLight({ dataset: { style: 'liquid', theme: 'dark' } }), false);
   assert.equal(isLiquidLight({ dataset: { style: 'minimal', theme: 'light' } }), false);
-  assert.equal(isLiquidLight({ dataset: { style: 'minimal', theme: 'dark' } }), false);
 
   // Wallpaper cover-rect math (wider viewport vs taller viewport).
   const wide = computeCoverRect(1920, 800, 1600, 1000);
@@ -44,14 +57,20 @@ const { pathToFileURL } = require('node:url');
   assert.equal(tall.x, -560);
   assert.equal(tall.y, 0);
 
-  // Verify index.html loads the module and engine exists cleanly.
+  // Verify index.html, liquid.css, and standalone WebGL2 engine exports.
   const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   assert(html.includes('type="module" src="/assets/js/liquid-glass-cards.js'));
-  const engineMod = await import(pathToFileURL(path.join(__dirname, '../assets/js/liquid-glass-engine.js')).href);
-  assert.equal(typeof engineMod.getGlassEngine, 'function');
-  assert.equal(typeof engineMod.stepSpring, 'function');
+  const css = fs.readFileSync(path.join(__dirname, '../assets/css/liquid.css'), 'utf8');
+  assert(css.includes('.liquid-glass-underlay'));
+  assert(css.includes('.segmented[data-glass-tabs]'));
+  assert(css.includes('#search-panel[data-glass-popup]'));
 
-  console.log('PASS: liquid-glass-cards config, Liquid Light guard, cover math, and engine wiring.');
+  const engineMod = await import(pathToFileURL(path.join(__dirname, '../assets/js/liquid-glass-engine.js')).href);
+  for (const name of ['getGlassEngine', 'stepSpring', 'sweepPage', 'sweepFrom', 'createGlassPopup']) {
+    assert.equal(typeof engineMod[name], 'function', 'missing export ' + name);
+  }
+
+  console.log('PASS: liquid-glass-cards, SweepPage, GlassTabs, GlassSelect popup, and underlay checks.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

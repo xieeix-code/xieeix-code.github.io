@@ -50,6 +50,12 @@
         pending = background.decode().catch(() => {}).then(() => background);
         preparedScenes.set(src, pending);
       }
+      if (typeof window.__liquidSweepTheme === 'function') {
+        const started = window.__liquidSweepTheme(button, pending, () => {
+          if (version === changeVersion) applyTheme(theme);
+        });
+        if (started) return;
+      }
       await pending;
     }
     if (version !== changeVersion) return;
