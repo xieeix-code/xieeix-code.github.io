@@ -62,13 +62,9 @@
   }
 
   function close() {
+    panel.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
     input.setAttribute('aria-expanded', 'false');
-    if (typeof window !== 'undefined' && typeof window.__liquidCloseSearch === 'function') {
-      window.__liquidCloseSearch(() => { panel.hidden = true; });
-      return;
-    }
-    panel.hidden = true;
   }
 
   function clearHits() {
@@ -126,11 +122,7 @@
 
   search.hidden = false;
   toggle.addEventListener('click', () => {
-    const isOpen = toggle.attributes?.['aria-expanded'] === 'true' || toggle.getAttribute?.('aria-expanded') === 'true';
-    if (!panel.hidden && isOpen) return close();
-    if (typeof window !== 'undefined' && typeof window.__liquidCancelSearchClose === 'function') {
-      window.__liquidCancelSearchClose();
-    }
+    if (!panel.hidden) return close();
     panel.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
     input.focus({ preventScroll: true });
@@ -157,8 +149,7 @@
     if (item) jump([...list.children].indexOf(item));
   });
   function closeOutside(event) {
-    const isOpen = toggle.attributes?.['aria-expanded'] === 'true' || toggle.getAttribute?.('aria-expanded') === 'true';
-    if (!panel.hidden && isOpen && !search.contains(event.target)) close();
+    if (!panel.hidden && !search.contains(event.target)) close();
   }
   document.addEventListener('pointerdown', closeOutside);
   document.addEventListener('focusin', closeOutside);

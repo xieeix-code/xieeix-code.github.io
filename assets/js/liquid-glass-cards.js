@@ -1,10 +1,9 @@
-// Liquid theme WebGL2 enhancements (Minimal theme stays untouched):
+// Liquid theme WebGL2 enhancements (Minimal theme & Search stay untouched):
 // 1. Liquid Light large cards -> WebGL2 GlassCard (exact user optics, reduced swell, zero press light)
 //    with fixed underlay anchoring for overflow-clipped hosts (.profile) so no scrollbars/blank area appear.
 // 2. Liquid Light & Dark:
 //    - Theme toggle (.theme-toggle) -> SweepPage circular wave transition
-//    - Language switch (.language-switch) -> GlassTabs WebGL2 travel lens (exact 154x40 size)
-//    - Search popup (#search-toggle / #search-panel) -> GlassSelect WebGL2 gooey popup surface
+//    - Segmented controls (.appearance-switch, .language-switch) -> GlassTabs WebGL2 travel lens (exact 154x40 size)
 
 const TARGET_SELECTOR = '.profile, .intro, .research-summary, #research .entry, #projects .entry';
 const SCENE_SRC = '/images/themes/liquid-mountains.webp';
@@ -733,176 +732,58 @@ function mountGlassTabs(container, engineMod) {
   };
 }
 
-// GlassSelect WebGL2 gooey popup mounted onto #search-toggle & #search-panel in Liquid theme.
-function mountGlassSearchSelect(engineMod) {
-  const toggle = document.querySelector('#search-toggle');
-  const panel = document.querySelector('#search-panel');
-  if (!toggle || !panel || !engineMod.getGlassEngine()) return null;
-
-  if (!document.getElementById('liquid-glass-popup')) {
-    const style = document.createElement('style');
-    style.id = 'liquid-glass-popup';
-    style.textContent = engineMod.POPUP_CSS;
-    document.head.append(style);
-  }
-
-  const popup = engineMod.createGlassPopup(false, 'stretch', 'top');
-  const triggerCanvas = document.createElement('canvas');
-  triggerCanvas.className = 'liquid-popup-canvas';
-  triggerCanvas.setAttribute('aria-hidden', 'true');
-
-  const panelCanvas = document.createElement('canvas');
-  panelCanvas.className = 'liquid-popup-canvas';
-  panelCanvas.setAttribute('aria-hidden', 'true');
-
-  const holdEl = document.createElement('span');
-  holdEl.dataset.glassHold = '';
-  holdEl.setAttribute('aria-hidden', 'true');
-
-  const shadowEl = document.createElement('span');
-  shadowEl.dataset.glassCardShadow = '';
-  shadowEl.setAttribute('aria-hidden', 'true');
-
-  toggle.dataset.glassHost = '';
-  toggle.prepend(triggerCanvas);
-  const disposeTrigger = popup.setTrigger(triggerCanvas);
-
-  panel.dataset.glassPopup = '';
-  panel.dataset.glassSkip = '';
-  panel.dataset.side = 'bottom';
-  panel.dataset.closed = '';
-  panel.prepend(panelCanvas, holdEl, shadowEl);
-  // Pre-attach panel view so opening renders glass & input simultaneously on frame 0.
-  const disposePanel = popup.setPanel(panelCanvas, holdEl, shadowEl);
-
-  let closeTimer = 0;
-  let pendingFinish = null;
-
-  function cancelClose() {
-    if (closeTimer) {
-      clearTimeout(closeTimer);
-      closeTimer = 0;
-    }
-    pendingFinish = null;
-    delete panel.dataset.endingStyle;
-  }
-
-  function finishClose() {
-    if (closeTimer) {
-      clearTimeout(closeTimer);
-      closeTimer = 0;
-    }
-    const done = pendingFinish;
-    pendingFinish = null;
-    delete panel.dataset.open;
-    delete panel.dataset.endingStyle;
-    panel.dataset.closed = '';
-    done?.();
-  }
-
-  holdEl.addEventListener('animationend', () => {
-    if (pendingFinish) finishClose();
-  });
-
-  window.__liquidCancelSearchClose = cancelClose;
-  window.__liquidCloseSearch = (done) => {
-    if (panel.hidden) {
-      done();
-      return;
-    }
-    cancelClose();
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || panel.hasAttribute('data-glass-off')) {
-      delete panel.dataset.open;
-      panel.dataset.closed = '';
-      done();
-      return;
-    }
-    pendingFinish = done;
-    // Trigger upstream createGlassPopup reverse GOOEY retract animation.
-    panel.dataset.endingStyle = '';
-    closeTimer = window.setTimeout(finishClose, 460);
-  };
-
-  function syncOpenState() {
-    if (!panel.hidden && !pendingFinish) {
-      delete panel.dataset.closed;
-      delete panel.dataset.endingStyle;
-      panel.dataset.open = '';
-    } else if (panel.hidden) {
-      cancelClose();
-      delete panel.dataset.open;
-      panel.dataset.closed = '';
-    }
-  }
-
-  const mo = new MutationObserver(syncOpenState);
-  mo.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
-  syncOpenState();
-
-  return {
-    destroy() {
-      cancelClose();
-      delete window.__liquidCloseSearch;
-      delete window.__liquidCancelSearchClose;
-      mo.disconnect();
-      disposePanel?.();
-      disposeTrigger?.();
-      triggerCanvas.remove();
-      panelCanvas.remove();
-      holdEl.remove();
-      shadowEl.remove();
-      delete toggle.dataset.glassHost;
-      delete toggle.dataset.glassReady;
-      delete panel.dataset.glassPopup;
-      delete panel.dataset.glassSkip;
-      delete panel.dataset.side;
-      delete panel.dataset.open;
-      delete panel.dataset.closed;
-      delete panel.dataset.endingStyle;
-      delete panel.dataset.glassTone;
-      delete panel.dataset.glassOff;
-    }
-  };
-}
-
 export function initLiquidGlassCards() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const root = document.documentElement;
   let activeCards = [];
   let activeTabs = [];
-  let activeSearch = null;
   let underlay = null;
   let sceneEl = null;
+  let lightImg = null;
+  let darkImg = null;
   let enginePromise = null;
-  let wallpaper = null;
   let cardsMounted = false;
   let liquidUiMounted = false;
   let syncSeq = 0;
+  let batchRaf = 0;
 
   function ensureSceneBackdrop() {
-    if (sceneEl && sceneEl.isConnected) return sceneEl;
-    // Real DOM wallpaper layer so SweepPage's DOM snapshot captures mountains/stars (::before is invisible to it).
-    sceneEl = document.createElement('div');
-    sceneEl.className = 'liquid-scene';
-    sceneEl.setAttribute('aria-hidden', 'true');
-    const lightImg = document.createElement('img');
-    lightImg.className = 'liquid-scene-img liquid-scene-light';
-    lightImg.src = SCENE_SRC;
-    lightImg.alt = '';
-    const darkImg = document.createElement('img');
-    darkImg.className = 'liquid-scene-img liquid-scene-dark';
-    darkImg.src = '/images/themes/liquid-stars.svg';
-    darkImg.alt = '';
-    const veil = document.createElement('div');
-    veil.className = 'liquid-scene-veil';
-    sceneEl.append(lightImg, darkImg, veil);
-    document.body.prepend(sceneEl);
-    document.body.dataset.liquidScene = '';
-    wallpaper = lightImg;
-    const onReady = () => activeCards.forEach(item => item.refresh());
-    lightImg.addEventListener('load', onReady, { once: true });
-    lightImg.decode?.().then(onReady).catch(() => {});
-    darkImg.decode?.().catch(() => {});
+    if (!sceneEl || !sceneEl.isConnected) {
+      // Real DOM wallpaper layer so SweepPage snapshots mountains/stars (::before is invisible to it).
+      sceneEl = document.createElement('div');
+      sceneEl.className = 'liquid-scene';
+      sceneEl.setAttribute('aria-hidden', 'true');
+      const veil = document.createElement('div');
+      veil.className = 'liquid-scene-veil';
+      sceneEl.append(veil);
+      document.body.prepend(sceneEl);
+      document.body.dataset.liquidScene = '';
+    }
+    const wantDark = root.dataset.theme === 'dark';
+    const attachImg = (kind) => {
+      if (kind === 'light' && !lightImg) {
+        lightImg = document.createElement('img');
+        lightImg.className = 'liquid-scene-img liquid-scene-light';
+        lightImg.src = SCENE_SRC;
+        lightImg.alt = '';
+        sceneEl.prepend(lightImg);
+        const onReady = () => activeCards.forEach(item => item.refresh());
+        lightImg.addEventListener('load', onReady, { once: true });
+        lightImg.decode?.().then(onReady).catch(() => {});
+      } else if (kind === 'dark' && !darkImg) {
+        darkImg = document.createElement('img');
+        darkImg.className = 'liquid-scene-img liquid-scene-dark';
+        darkImg.src = '/images/themes/liquid-stars.svg';
+        darkImg.alt = '';
+        sceneEl.prepend(darkImg);
+        darkImg.decode?.().catch(() => {});
+      }
+    };
+    // Decode only the active wallpaper immediately; warm the opposite wallpaper on idle so toggling never stutters.
+    attachImg(wantDark ? 'dark' : 'light');
+    (window.requestIdleCallback || (fn => setTimeout(fn, 300)))(() => {
+      if (sceneEl && sceneEl.isConnected) attachImg(wantDark ? 'light' : 'dark');
+    });
     return sceneEl;
   }
 
@@ -910,6 +791,8 @@ export function initLiquidGlassCards() {
     if (sceneEl) {
       sceneEl.remove();
       sceneEl = null;
+      lightImg = null;
+      darkImg = null;
     }
     delete document.body.dataset.liquidScene;
   }
@@ -924,16 +807,15 @@ export function initLiquidGlassCards() {
     return underlay;
   }
 
-  function loadWallpaper() {
-    ensureSceneBackdrop();
-    return wallpaper;
-  }
-
   const onScroll = () => activeCards.forEach(item => item.repaint());
   const onResize = () => activeCards.forEach(item => item.refresh());
 
   function unmountCards() {
-    if (!cardsMounted) return;
+    if (batchRaf) {
+      cancelAnimationFrame(batchRaf);
+      batchRaf = 0;
+    }
+    if (!cardsMounted && !activeCards.length) return;
     cardsMounted = false;
     window.removeEventListener('scroll', onScroll);
     window.removeEventListener('resize', onResize);
@@ -953,9 +835,37 @@ export function initLiquidGlassCards() {
     delete window.__liquidIsSweeping;
     activeTabs.forEach(item => item.destroy());
     activeTabs = [];
-    activeSearch?.destroy();
-    activeSearch = null;
     removeSceneBackdrop();
+  }
+
+  // Mount visible cards first, 2 per animation frame, so switching Minimal -> Liquid never drops frames.
+  function mountCardsBatched(engineMod, seq) {
+    const hosts = [...document.querySelectorAll(TARGET_SELECTOR)];
+    const vh = window.innerHeight || 900;
+    hosts.sort((a, b) => {
+      const ar = a.getBoundingClientRect();
+      const br = b.getBoundingClientRect();
+      const aVis = ar.bottom > 0 && ar.top < vh ? 0 : 1;
+      const bVis = br.bottom > 0 && br.top < vh ? 0 : 1;
+      return aVis - bVis;
+    });
+    cardsMounted = true;
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    document.addEventListener('site:languagechange', onResize);
+
+    let idx = 0;
+    const step = () => {
+      batchRaf = 0;
+      if (seq !== syncSeq || !isLiquidLight(root)) return;
+      const end = Math.min(hosts.length, idx + 2);
+      for (; idx < end; idx++) {
+        const mounted = mountCard(hosts[idx], engineMod, () => lightImg, getUnderlay);
+        if (mounted) activeCards.push(mounted);
+      }
+      if (idx < hosts.length) batchRaf = requestAnimationFrame(step);
+    };
+    step();
   }
 
   async function sync() {
@@ -969,17 +879,19 @@ export function initLiquidGlassCards() {
       return;
     }
 
+    // Keep the 420ms Minimal -> Liquid view transition stutter-free; WebGL2 mounts right after it settles.
+    if (window.__appearanceTransitioning) return;
+
     ensureSceneBackdrop();
 
     try {
       enginePromise ||= import('./liquid-glass-engine.js');
       const engineMod = await enginePromise;
-      if (seq !== syncSeq || !isLiquid(root)) return;
+      if (seq !== syncSeq || !isLiquid(root) || window.__appearanceTransitioning) return;
 
       if (!liquidUiMounted) {
         liquidUiMounted = true;
         window.__liquidIsSweeping = () => engineMod.isSweeping();
-        // Register SweepPage theme transition hook with user's exact parameters.
         window.__liquidSweepTheme = (button, work, change) => engineMod.sweepPage({
           ...engineMod.sweepFrom(button, SWEEP_CONFIG.from),
           tune: {
@@ -995,20 +907,10 @@ export function initLiquidGlassCards() {
         activeTabs = [...document.querySelectorAll('.appearance-switch, .language-switch')]
           .map(el => mountGlassTabs(el, engineMod))
           .filter(Boolean);
-        activeSearch = mountGlassSearchSelect(engineMod);
       }
 
       if (isLiquidLight(root) && !cardsMounted && engineMod.getGlassEngine()) {
-        const hosts = [...document.querySelectorAll(TARGET_SELECTOR)];
-        activeCards = hosts
-          .map(host => mountCard(host, engineMod, () => wallpaper, getUnderlay))
-          .filter(Boolean);
-        if (activeCards.length) {
-          cardsMounted = true;
-          window.addEventListener('scroll', onScroll, { passive: true });
-          window.addEventListener('resize', onResize, { passive: true });
-          document.addEventListener('site:languagechange', onResize);
-        }
+        mountCardsBatched(engineMod, seq);
       }
     } catch {
       // Fall back silently to liquid.css when WebGL2 or module load is unavailable.
@@ -1017,11 +919,20 @@ export function initLiquidGlassCards() {
 
   const mo = new MutationObserver(sync);
   mo.observe(root, { attributes: true, attributeFilter: ['data-style', 'data-theme'] });
+  document.addEventListener('site:appearance-settled', sync);
+
+  // Pre-warm the engine module during idle time so switching to Liquid never stalls on fetch/parse.
+  const prewarm = () => {
+    (window.requestIdleCallback || (fn => setTimeout(fn, 600)))(() => {
+      enginePromise ||= import('./liquid-glass-engine.js').catch(() => null);
+    });
+  };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', sync, { once: true });
+    document.addEventListener('DOMContentLoaded', () => { sync(); prewarm(); }, { once: true });
   } else {
     sync();
+    prewarm();
   }
 }
 

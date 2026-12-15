@@ -53,11 +53,19 @@
         await activeReady;
       }
       if (version !== changeVersion) return;
+      window.__appearanceTransitioning = true;
       transition = document.startViewTransition(() => {
         if (version === changeVersion) update();
       });
       transition.types?.add('appearance');
       transition.ready.catch(() => {}); // A newer selection can cancel this animation.
+      const onDone = () => {
+        if (version !== changeVersion) return;
+        window.__appearanceTransitioning = false;
+        document.dispatchEvent?.(new Event('site:appearance-settled'));
+      };
+      if (transition.finished?.then) transition.finished.then(onDone, onDone);
+      else onDone();
     }
 
     update();
