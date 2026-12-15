@@ -5037,6 +5037,7 @@ function nf(e, t, a) {
     s = O, l && (O ? l.dataset.glassTempo = O : delete l.dataset.glassTempo);
   } };
 }
+const isSweeping = () => Po;
 export {
   go as getGlassEngine,
   vt as stepSpring,
@@ -5050,6 +5051,7 @@ export {
   Eh as sweepPage,
   Rh as sweepFrom,
   gl as SWEEP,
+  isSweeping,
   nf as createGlassPopup,
   sf as POPUP_CSS
 };

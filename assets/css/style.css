@@ -60,6 +60,7 @@
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 84px;
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -207,6 +208,9 @@ a:hover { color: var(--accent-hover); text-decoration: underline; }
   max-height: calc(100vh - 120px);
   overflow-y: auto;
   align-self: start;
+  margin-right: -18px;
+  padding: 16px;
+  border: 1px solid transparent;
   text-align: left;
 }
 
@@ -343,6 +347,11 @@ a:hover { color: var(--accent-hover); text-decoration: underline; }
   text-transform: uppercase;
 }
 
+:is(.intro, .research-summary) {
+  padding: 18px 24px;
+  border: 1px solid transparent;
+}
+:is(.intro, .research-summary) p:last-child { margin-bottom: 0; }
 .intro p { margin: 0 0 13px; }
 
 .interest-line {
@@ -533,8 +542,9 @@ footer { padding-top: 18px; border-top: 1px solid var(--line); color: var(--mute
     column-gap: 20px;
     max-height: none;
     overflow: visible;
-    margin-bottom: 32px;
+    margin: 0 0 24px;
   }
+  :is(.intro, .research-summary) { padding: 16px; }
   .avatar { grid-column: 1; grid-row: 1 / 5; width: 96px; height: 96px; margin: 0; }
   .profile h1, .name-en, .role, .affiliation { grid-column: 2; }
   .profile h1 { font-size: 22px; }

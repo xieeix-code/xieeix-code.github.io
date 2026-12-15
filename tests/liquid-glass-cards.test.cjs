@@ -62,13 +62,19 @@ const { pathToFileURL } = require('node:url');
   assert(html.includes('type="module" src="/assets/js/liquid-glass-cards.js'));
   const css = fs.readFileSync(path.join(__dirname, '../assets/css/liquid.css'), 'utf8');
   assert(css.includes('.liquid-glass-underlay'));
+  assert(css.includes('.liquid-scene-img'));
   assert(css.includes('.segmented[data-glass-tabs]'));
   assert(css.includes('#search-panel[data-glass-popup]'));
+  assert(css.includes('blur(48px) saturate(135%)'));
+
+  const baseCss = fs.readFileSync(path.join(__dirname, '../assets/css/style.css'), 'utf8');
+  assert(baseCss.includes('scrollbar-gutter: stable'));
 
   const engineMod = await import(pathToFileURL(path.join(__dirname, '../assets/js/liquid-glass-engine.js')).href);
-  for (const name of ['getGlassEngine', 'stepSpring', 'sweepPage', 'sweepFrom', 'createGlassPopup']) {
+  for (const name of ['getGlassEngine', 'stepSpring', 'sweepPage', 'sweepFrom', 'isSweeping', 'createGlassPopup']) {
     assert.equal(typeof engineMod[name], 'function', 'missing export ' + name);
   }
+  assert.equal(engineMod.isSweeping(), false);
 
   console.log('PASS: liquid-glass-cards, SweepPage, GlassTabs, GlassSelect popup, and underlay checks.');
 })().catch(error => {

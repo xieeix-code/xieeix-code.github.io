@@ -81,7 +81,7 @@
     --shade: 0 4 14;
     --frost-filter: blur(11px) saturate(106%);
     --bar-filter: blur(12px) saturate(106%);
-    --popover-filter: blur(28px) saturate(110%);
+    --popover-filter: blur(48px) saturate(135%);
     --clear-sheen: linear-gradient(180deg, rgb(225 240 255 / 9%) 0%, transparent 13%, transparent 88%, rgb(190 220 255 / 5%) 100%);
     --clear-sheen-hover: linear-gradient(180deg, rgb(210 232 255 / 16%) 0%, rgb(180 214 255 / 4%) 50%, rgb(195 224 255 / 10%) 100%);
     --rim-stroke: rgb(215 235 255 / 34%);
@@ -113,7 +113,7 @@
       inset 0 0 10px rgb(200 228 255 / 15%),
       0 3px 10px rgb(var(--shade) / 34%);
     --badge-over-media: linear-gradient(165deg, rgb(14 26 44 / 88%), rgb(10 19 34 / 82%));
-    --popover-fill: linear-gradient(180deg, rgb(11 21 37 / 76%), rgb(8 17 30 / 70%));
+    --popover-fill: linear-gradient(180deg, rgb(8 16 30 / 84%), rgb(6 13 24 / 80%));
     --popover-shadow:
       inset 1px 1px 1.5px rgb(240 248 255 / 54%),
       inset 0 -2px 4px rgb(var(--shade) / 44%),
@@ -147,6 +147,31 @@
     contain: strict;
     will-change: transform;
     background: var(--veil), var(--scene) center / cover no-repeat;
+  }
+
+  /* When JS mounts real DOM wallpaper layer for SweepPage snapshots, hide ::before to avoid double paint. */
+  [data-style="liquid"] body[data-liquid-scene]::before { display: none; }
+  [data-style="liquid"] .liquid-scene {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  [data-style="liquid"] .liquid-scene-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  [data-style="liquid"]:not([data-theme="dark"]) .liquid-scene-dark { display: none; }
+  [data-style="liquid"][data-theme="dark"] .liquid-scene-light { display: none; }
+  [data-style="liquid"] .liquid-scene-veil {
+    position: absolute;
+    inset: 0;
+    background: var(--veil);
   }
 
   [data-style="liquid"] .site-header {
@@ -432,13 +457,12 @@
   }
   :root[data-style="liquid"] .glass-tab-highlight {
     position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
+    z-index: 1;
+    border-radius: 999px;
     background: rgb(255 255 255 / 92%);
     box-shadow: 0 2px 6px rgb(var(--shade) / 14%), inset 0 1px 1px #ffffff;
     pointer-events: none;
-    transition: opacity .16s ease;
+    transition: left .24s cubic-bezier(.32, 1.25, .45, 1), width .24s cubic-bezier(.32, 1.25, .45, 1), opacity .16s ease;
   }
   :root[data-style="liquid"][data-theme="dark"] .glass-tab-highlight {
     background: rgb(255 255 255 / 22%);
@@ -478,6 +502,12 @@
     box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+  /* Synchronize search input & status visibility with GlassSelect popup open/retract motion. */
+  :root[data-style="liquid"] #search-panel[data-glass-popup]:not([data-glass-off]) > :is(#site-query, .search-status) {
+    opacity: var(--glass-out, 0);
+    translate: var(--glass-ride-x, 0px) var(--glass-ride-y, 0px);
+    scale: var(--glass-zoom, 1);
   }
   :root[data-style="liquid"] #search-panel[data-glass-popup] #site-query {
     border-radius: 16px;
