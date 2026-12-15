@@ -104,7 +104,7 @@ for (const dark of [false, true]) {
   page.click();
   await page.flush();
   assert.equal(page.root.dataset.theme, 'light');
-  assert.equal(page.decodedImages.at(-1), '/images/themes/liquid-desert.svg');
+  assert.equal(page.decodedImages.at(-1), '/images/themes/liquid-mountains.webp');
 
   const previous = page.animations.at(-1);
   page.click(); page.click();

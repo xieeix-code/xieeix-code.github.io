@@ -42,7 +42,7 @@
     }
     if (root.dataset.style === 'liquid') {
       const background = new Image();
-      background.src = theme === 'dark' ? '/images/themes/liquid-stars.svg' : '/images/themes/liquid-desert.svg';
+      background.src = theme === 'dark' ? '/images/themes/liquid-stars.svg' : '/images/themes/liquid-mountains.webp';
       try { await background.decode(); } catch { /* A missing image must not prevent theme switching. */ }
     }
     if (version !== changeVersion) return;

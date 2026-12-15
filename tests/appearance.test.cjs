@@ -106,7 +106,7 @@ assert.equal(load({ chromium: false }).root.dataset.refraction, undefined);
     assert.equal(page.root.dataset.style, 'liquid');
     assert.equal(page.root.dataset.theme, theme);
     assert.equal(page.slider.attributes['aria-valuetext'], 'Liquid');
-    assert.deepEqual(page.decodedImages, ['/images/themes/liquid-desert.svg', '/images/themes/liquid-stars.svg']);
+    assert.deepEqual(page.decodedImages, ['/images/themes/liquid-mountains.webp', '/images/themes/liquid-stars.svg']);
     page.select('0');
     assert.equal(page.root.dataset.style, 'liquid');
     await page.flush();

@@ -12,6 +12,13 @@ function createHarness() {
   const closeButton = {};
   const dialog = {
     open: false,
+    classList: {
+      classes: new Set(),
+      add(name) { this.classes.add(name); },
+      remove(name) { this.classes.delete(name); },
+      contains(name) { return this.classes.has(name); }
+    },
+    getAnimations: () => [],
     querySelector: selector => selector === '.poster-lightbox-image' ? image : closeButton,
     addEventListener(name, handler) { dialogListeners[name] = handler; },
     showModal() { this.open = true; },
@@ -60,8 +67,12 @@ function createHarness() {
   return {
     dialog, image, closeButton, links,
     hasWheelListener: () => windowListeners.has('wheel'),
-    clickDialog(target, button = 0) { dialogListeners.click({ target, button }); },
-    pressKey(key) { dialogListeners.keydown({ key }); },
+    clickDialog(target, button = 0) { dialogListeners.click({ target, button, preventDefault() {} }); },
+    pressKey(key) {
+      let prevented = false;
+      dialogListeners.keydown({ key, preventDefault() { prevented = true; } });
+      return prevented;
+    },
     wheel() {
       let prevented = false;
       windowListeners.get('wheel')?.({ preventDefault() { prevented = true; } });
@@ -107,7 +118,7 @@ assert.equal(h.dialog.open, false);
 
 // 4. Close by pressing Escape.
 h.links[0].click();
-h.pressKey('Escape');
+assert.equal(h.pressKey('Escape'), true);
 assert.equal(h.dialog.open, false);
 assert.equal(h.hasWheelListener(), false);
 
@@ -126,4 +137,32 @@ posterButtons.forEach(([tag]) => {
   assert.match(tag, /target="_blank"/);
   assert.doesNotMatch(tag, /publication-thumbnail/);
 });
-console.log('PASS: thumbnail modal preview, modifier-click passthrough, 5 close modes, wheel interception, and Poster button preservation.');
+
+// With motion enabled the modal remains active, even through repeated dismissals.
+(async () => {
+  for (const dismiss of [
+    () => h.clickDialog(h.dialog), () => h.clickDialog(h.closeButton), () => h.clickDialog(h.image),
+    () => h.pressKey('Escape'), () => h.wheel()
+  ]) {
+    let finish;
+    const finished = new Promise(resolve => { finish = resolve; });
+    let starts = 0;
+    h.dialog.getAnimations = () => {
+      starts++;
+      return [{ finished }];
+    };
+    h.links[0].click();
+    dismiss();
+    assert(h.dialog.classList.contains('is-closing'));
+    assert.equal(h.dialog.open, true);
+    assert.equal(h.wheel(), true);
+    assert.equal(h.pressKey('Escape'), true);
+    assert.equal(starts, 1);
+    finish();
+    await new Promise(setImmediate);
+    assert.equal(h.dialog.open, false);
+    assert(!h.dialog.classList.contains('is-closing'));
+    assert.equal(h.hasWheelListener(), false);
+  }
+  console.log('PASS: poster preview, animated and immediate exits, wheel interception, and original links.');
+})().catch(error => { console.error(error); process.exitCode = 1; });

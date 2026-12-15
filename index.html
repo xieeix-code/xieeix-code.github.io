@@ -9,17 +9,17 @@
   <meta name="theme-color" content="#ffffff">
   <title>Yuhang Xie · 谢宇航</title>
   <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
-  <script src="/assets/js/theme.js?v=20261215-1"></script>
-  <script src="/assets/js/appearance.js?v=20261215-1"></script>
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261215-1">
+  <script src="/assets/js/theme.js?v=20261215-2"></script>
+  <script src="/assets/js/appearance.js?v=20261215-2"></script>
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261215-2">
   <link rel="stylesheet" href="/assets/css/appearance.css?v=20261215-1">
-  <link rel="stylesheet" href="/assets/css/liquid.css?v=20261215-1">
+  <link rel="stylesheet" href="/assets/css/liquid.css?v=20261215-2">
   <link rel="stylesheet" href="/assets/css/theme-transition.css?v=20261021-1">
   <script src="/assets/js/site-meta.js?v=20260727-2" defer></script>
   <script src="/assets/js/publication-details.js?v=20260930-1" defer></script>
   <script src="/assets/js/intro-language.js?v=20261215-1" defer></script>
   <script src="/assets/js/scroll-progress.js?v=20261215-1" defer></script>
-  <script src="/assets/js/poster-lightbox.js?v=20261215-1" defer></script>
+  <script src="/assets/js/poster-lightbox.js?v=20261215-2" defer></script>
 </head>
 
 <body>
@@ -30,17 +30,7 @@
       <feImage href="/images/themes/liquid-displacement.svg?v=20261215-2" x="0" y="0" width="1" height="1"
         preserveAspectRatio="none" result="raw-map" />
       <feGaussianBlur in="raw-map" stdDeviation="0.014 0.028" edgeMode="duplicate" result="lens-map" />
-      <feDisplacementMap in="SourceGraphic" in2="lens-map" scale="0.038" xChannelSelector="R" yChannelSelector="G"
-        result="disp-r" />
-      <feDisplacementMap in="SourceGraphic" in2="lens-map" scale="0.030" xChannelSelector="R" yChannelSelector="G"
-        result="disp-g" />
-      <feDisplacementMap in="SourceGraphic" in2="lens-map" scale="0.022" xChannelSelector="R" yChannelSelector="G"
-        result="disp-b" />
-      <feColorMatrix in="disp-r" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="ch-r" />
-      <feColorMatrix in="disp-g" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="ch-g" />
-      <feColorMatrix in="disp-b" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="ch-b" />
-      <feBlend in="ch-r" in2="ch-g" mode="screen" result="ch-rg" />
-      <feBlend in="ch-rg" in2="ch-b" mode="screen" />
+      <feDisplacementMap in="SourceGraphic" in2="lens-map" scale="0.09" xChannelSelector="R" yChannelSelector="G" />
     </filter>
   </svg>
   <a class="skip-link" href="#content" data-i18n-en="Skip to content" data-i18n-zh="跳到正文">Skip to content</a>
@@ -173,11 +163,11 @@
         <div class="about-heading">
           <h2>About Me </h2>
           <div class="language-switch" role="group" aria-label="Language" data-i18n-attr="aria-label"
-            data-i18n-en="Language" data-i18n-zh="简介语言">
+            data-i18n-en="Language" data-i18n-zh="页面语言">
             <button type="button" data-language="en" aria-pressed="true" lang="en"
-              aria-controls="about-bio-en about-bio-zh research-intro-en research-intro-zh">English</button>
+              aria-controls="about-bio-en about-bio-zh research-intro-en research-intro-zh projects">English</button>
             <button type="button" data-language="zh" aria-pressed="false" lang="zh-CN"
-              aria-controls="about-bio-en about-bio-zh research-intro-en research-intro-zh">中文</button>
+              aria-controls="about-bio-en about-bio-zh research-intro-en research-intro-zh projects">中文</button>
           </div>
         </div>
         <p id="about-bio-zh" data-copy-language="zh" lang="zh-CN" hidden>自2023年起，我就读于 <a
@@ -396,54 +386,72 @@
 
         <article class="entry compact">
           <div class="entry-year">2026</div>
-          <div>
+          <div data-copy-language="en" lang="en">
+            <h3>Feature Subset Search for Complex Classification Tasks Using Intelligent Optimization</h3>
+            <p class="meta">Principal investigator · National Undergraduate Innovation and Entrepreneurship Training
+              Program, Jiangsu University of Science and Technology</p>
+            <p>I designed the FOSCA algorithm, defined the discrete search space, ran cross-validation experiments,
+              and analyzed the results statistically.</p>
+          </div>
+          <div data-copy-language="zh" lang="zh-CN" hidden>
             <h3>面向复杂分类任务的智能优化特征子集搜索方法研究</h3>
-            <p class="meta">National Undergraduate Innovation and Entrepreneurship Training Program of Jiangsu
-              University of Science and Technology(国家大学生创新创业训练计划). &nbsp; | &nbsp; PI.
-            </p>
-            <p>Responsible for FOSCA algorithm design, discrete search space construction, cross-validation experiments,
-              and statistical analysis.</p>
+            <p class="meta">项目负责人 · 江苏科技大学国家级大学生创新创业训练计划项目</p>
+            <p>我负责设计 FOSCA 算法、构建离散搜索空间、开展交叉验证实验，并对实验结果进行统计分析。</p>
           </div>
         </article>
 
         <article class="entry compact">
           <div class="entry-year">2026</div>
-          <div>
+          <div data-copy-language="en" lang="en">
+            <h3>Lingzhi Antan — AI-Driven Cybersecurity Situational Awareness System</h3>
+            <p class="meta">Deputy project lead · Project website ·
+              <a href="https://aizero.xieeix.live/" target="_blank" rel="noopener noreferrer">aizero.xieeix.live</a></p>
+            <p>The platform provides cybersecurity assessment and simulation tools for micro, small, and medium-sized
+              enterprises and local government agencies.</p>
+          </div>
+          <div data-copy-language="zh" lang="zh-CN" hidden>
             <h3>零智安探：AI 驱动的网络安全态势感知系统</h3>
-            <p class="meta">
-              I am the second person in charge. &nbsp; | &nbsp;
-              Our project website:
-              <a href="https://aizero.xieeix.live/" target="_blank" rel="noopener noreferrer">
-                aizero.xieeix.live
-              </a>
-            </p>
-            <p>This system is a cybersecurity service platform designed for small, medium, and micro-enterprises as well
-              as grassroots government agencies, offering comprehensive cybersecurity assessment tools and simulation
-              platforms.</p>
-
+            <p class="meta">第二负责人 · 项目网站 ·
+              <a href="https://aizero.xieeix.live/" target="_blank" rel="noopener noreferrer">aizero.xieeix.live</a></p>
+            <p>该平台面向中小微企业和基层政府机构，提供网络安全评估工具和仿真环境。</p>
           </div>
         </article>
 
         <article class="entry compact">
           <div class="entry-year">2025</div>
-          <div>
+          <div data-copy-language="en" lang="en">
             <h3>Design of Multi-Modal Perception Maritime Safety Monitoring System Based on YOLOv8</h3>
-            <p class="meta">校企合作：<a
+            <p class="meta">Principal investigator · Industry partner · <a
                 href="https://www.zjst.org/Kjzy/qyView?keyValue=297b1560-15c6-4ade-90fb-f7d65dfee3a4" target="_blank"
-                rel="noopener noreferrer">镇江明润信息科技有限公司</a>. &nbsp; | &nbsp; PI.</p>
-            <p>Completed dataset optimization, model compression, and RK3588 edge device adaptation, achieving offline
-              real-time detection and alerting.</p>
+                rel="noopener noreferrer">Zhenjiang Mingrun Info Tech Co., Ltd.</a></p>
+            <p>I optimized the dataset, compressed the model, and adapted it for RK3588 edge devices to support
+              real-time detection and alerts without a network connection.</p>
+          </div>
+          <div data-copy-language="zh" lang="zh-CN" hidden>
+            <h3>基于 YOLOv8 的多模态感知海事安全监测系统设计</h3>
+            <p class="meta">项目负责人 · 校企合作 · <a
+                href="https://www.zjst.org/Kjzy/qyView?keyValue=297b1560-15c6-4ade-90fb-f7d65dfee3a4" target="_blank"
+                rel="noopener noreferrer">镇江明润信息科技有限公司</a></p>
+            <p>我优化了数据集，压缩了模型，并完成了 RK3588 边缘设备适配，使系统能够在离线环境下实时检测和报警。</p>
           </div>
         </article>
 
         <article class="entry compact">
           <div class="entry-year">2024</div>
-          <div>
+          <div data-copy-language="en" lang="en">
             <h3>Design of Industrial Ship Noise Calculation Software</h3>
-            <p class="meta">校企合作：<a href="https://www.qixin.com/company/62afe430-86be-4e19-a532-4bacd0884824"
-                target="_blank" rel="noopener noreferrer">中船邮轮科技发展有限公司</a>. &nbsp; | &nbsp; PI.</p>
-            <p>Designed software architecture using MVC and SQLite, developed core noise calculation modules and
-              visualization interface.</p>
+            <p class="meta">Principal investigator · Industry partner · <a
+                href="https://www.qixin.com/company/62afe430-86be-4e19-a532-4bacd0884824" target="_blank"
+                rel="noopener noreferrer">CSSC Cruise Technology Development Co., Ltd.</a></p>
+            <p>I designed the software using MVC and SQLite and developed the core noise calculation modules
+              and the visualization interface.</p>
+          </div>
+          <div data-copy-language="zh" lang="zh-CN" hidden>
+            <h3>工业船舶噪声计算软件设计</h3>
+            <p class="meta">项目负责人 · 校企合作 · <a
+                href="https://www.qixin.com/company/62afe430-86be-4e19-a532-4bacd0884824" target="_blank"
+                rel="noopener noreferrer">中船邮轮科技发展有限公司</a></p>
+            <p>我采用 MVC 架构和 SQLite 数据库设计软件，开发了核心噪声计算模块与可视化界面。</p>
           </div>
         </article>
 

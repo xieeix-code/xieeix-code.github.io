@@ -41,9 +41,9 @@
       }
       if (appearance === 'liquid') {
         // Prepare both scenes in case light/dark changes while these images load.
-        await Promise.allSettled(['desert', 'stars'].map(scene => {
+        await Promise.allSettled(['mountains.webp', 'stars.svg'].map(scene => {
           const background = new Image();
-          background.src = `/images/themes/liquid-${scene}.svg`;
+          background.src = `/images/themes/liquid-${scene}`;
           return background.decode();
         }));
       }

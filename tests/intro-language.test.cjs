@@ -12,9 +12,10 @@ const buttons = ['en', 'zh'].map(language => ({
   setAttribute(name, value) { this.attributes[name] = value; },
   addEventListener(name, callback) { this.listeners[name] = callback; }
 }));
-const copies = ['zh', 'en', 'zh', 'en'].map(copyLanguage => ({
+const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+const copies = [...html.matchAll(/<[^>]*data-copy-language="(en|zh)"[^>]*>/g)].map(([tag, copyLanguage]) => ({
   dataset: { copyLanguage },
-  hidden: copyLanguage !== 'en'
+  hidden: tag.includes('hidden')
 }));
 const nodes = [
   { dataset: { i18nEn: 'Updated:\u00a0', i18nZh: '更新时间：' }, textContent: 'Updated:\u00a0' },
@@ -58,10 +59,21 @@ buttons[0].listeners.focus(); check('en');
 buttons[1].listeners.click(); check('zh');
 buttons[0].listeners.pointerenter({ pointerType: 'mouse' }); check('en');
 
-const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 assert.match(html, /<html lang="en">/);
 assert(!html.includes('I studied\n') && !html.includes('I studied\r\n'));
 assert.match(html, /<button type="button" data-language="en" aria-pressed="true"/);
 assert.match(html, /<p id="about-bio-zh"[^>]*hidden>/);
 assert.doesNotMatch(html, /<p id="about-bio-en"[^>]*hidden>/);
-console.log('PASS: default English, header/sidebar/bio bilingual sync, hover/touch/keyboard and HTML initial state.');
+const projects = html.match(/<section id="projects"[\s\S]*?<\/section>/)[0];
+assert.match(projects, /<h2>Projects<\/h2>/);
+const entries = [...projects.matchAll(/<article[\s\S]*?<\/article>/g)];
+assert.equal(entries.length, 4);
+for (const [entry] of entries) {
+  const [en, zh] = [...entry.matchAll(/<div data-copy-language="(en|zh)"[^>]*>[\s\S]*?<\/div>/g)];
+  assert.match(en[0], /lang="en">/);
+  assert.doesNotMatch(en[0], /[\u4e00-\u9fff]/);
+  assert.match(zh[0], /lang="zh-CN" hidden>/);
+  assert.match(zh[0], /<h3>.*[\u4e00-\u9fff]/);
+  assert.deepEqual(en[0].match(/href="[^"]+"/g), zh[0].match(/href="[^"]+"/g));
+}
+console.log('PASS: English default, bilingual projects and intro, matching links, hover/touch/keyboard.');

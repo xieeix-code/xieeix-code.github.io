@@ -4,19 +4,17 @@
   const image = dialog.querySelector('.poster-lightbox-image');
   const thumbnails = document.querySelectorAll('#research .publication-thumbnail');
 
-  function cleanup() {
-    window.removeEventListener('wheel', onWheel);
-  }
-
-  function close() {
-    cleanup();
-    if (dialog.open) dialog.close();
-  }
-
-  function onWheel(event) {
+  async function close(event) {
     if (!dialog.open) return;
     event.preventDefault();
-    close();
+    if (dialog.classList.contains('is-closing')) return;
+    dialog.classList.add('is-closing');
+    // The dialog and its backdrop stay in the top layer until the exit finishes.
+    const animations = dialog.getAnimations?.();
+    if (animations?.length) {
+      await Promise.allSettled(animations.map(animation => animation.finished));
+    }
+    if (dialog.open) dialog.close();
   }
 
   thumbnails.forEach(link => {
@@ -31,16 +29,20 @@
       image.src = src;
       image.alt = thumb?.alt || '';
       dialog.showModal();
-      window.addEventListener('wheel', onWheel, { passive: false });
+      window.addEventListener('wheel', close, { passive: false });
     });
   });
 
   dialog.addEventListener('click', event => {
     if (event.button > 0) return;
-    close();
+    close(event);
   });
   dialog.addEventListener('keydown', event => {
-    if (event.key === 'Escape') close();
+    if (event.key === 'Escape') close(event);
   });
-  dialog.addEventListener('close', cleanup);
+  dialog.addEventListener('cancel', close);
+  dialog.addEventListener('close', () => {
+    dialog.classList.remove('is-closing');
+    window.removeEventListener('wheel', close);
+  });
 })();
