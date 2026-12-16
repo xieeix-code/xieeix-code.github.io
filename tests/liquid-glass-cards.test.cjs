@@ -65,9 +65,10 @@ const { pathToFileURL } = require('node:url');
   assert(css.includes('.liquid-scene-img'));
   assert(css.includes('.segmented[data-glass-tabs]'));
   assert(css.includes('.publication::before'));
-  assert(css.includes('blur(48px) saturate(135%)'));
+  assert(css.includes('--popover-filter: var(--frost-filter);'));
+  assert(!/\.publication\s*\{[^}]*isolation:\s*isolate/.test(css));
+  assert(css.includes(':root[data-style="liquid"] .site-search'));
   assert(!css.includes('#search-panel[data-glass-popup]'));
-  assert(!css.includes('.search-panel'));
 
   const baseCss = fs.readFileSync(path.join(__dirname, '../assets/css/style.css'), 'utf8');
   assert(baseCss.includes('scrollbar-gutter: stable'));
