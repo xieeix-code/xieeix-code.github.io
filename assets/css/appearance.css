@@ -80,6 +80,10 @@
   transition-delay: .07s, 0s, 0s;
 }
 .segmented:active::before { transform: scale(1.05, 1.13); }
+.segmented[data-seg-dragging]::before {
+  transition: none;
+  transform: translateX(var(--seg-drag-x, 0px)) scale(1.03, 1.08);
+}
 .appearance-switch { view-transition-name: appearance; }
 ::view-transition-old(appearance) { display: none; }
 ::view-transition-new(appearance) { animation: none; mix-blend-mode: normal; }

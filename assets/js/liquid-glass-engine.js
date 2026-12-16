@@ -4070,7 +4070,7 @@ function wh({ point: e, keep: t, under: a, work: s, change: o, S: n, from: i, co
     for (const ke of Ms) removeEventListener(ke, Ht, !0);
     R.removeAttribute("data-sweep"), bl(Pt), t?.removeAttribute("data-sweep-kept"), ge && je === "run" && dt();
   }, ie = () => {
-    Bt = performance.now(), va = oa.gather, je = "run";
+    Bt = performance.now(), va = oa.gather, je = "run", w();
   }, re = (ge) => ge.catch(() => {
   }).then(() => {
     Po && (dt(), Ye = !1, de("content"), L(), requestAnimationFrame(ie));
@@ -4116,8 +4116,10 @@ function wh({ point: e, keep: t, under: a, work: s, change: o, S: n, from: i, co
       }
     );
   }, we = () => {
+    if (activeSweepFinish === we) activeSweepFinish = null;
     C?.end(), C = null, z.end(), Ze?.skipTransition(), m || pa(), zt(), x.remove(), L(), M.releaseScreens(), x.width = x.height = 1, Po = !1, w();
   };
+  activeSweepFinish = we;
   Promise.all([s, Ho(E ? 0 : n.gather)]).then(_).then(
     () => {
       $t = performance.now(), st = oa.gather, je = "snap";
@@ -4195,7 +4197,7 @@ function yh({ zone: e, along: t, lag: a, center: s, sideways: o, far: n }) {
   return x.src = w, x.decode?.().catch(() => {
   }), { url: w, length: c, crest: r, read: x };
 }
-let Po = !1;
+let Po = !1, activeSweepFinish = null;
 const Mh = () => typeof document < "u" && !document.hidden && typeof document.startViewTransition == "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches, kh = (e, t, a, s) => Id(e, { span: t ?? Math.min(innerWidth, innerHeight), keep: a, soft: Sh(a), above: s, skip: a && ((o) => o === a) }), Sh = (e) => {
   if (!e?.hasAttribute("data-sweep-keep")) return 0;
   const t = getComputedStyle(e);
@@ -4338,8 +4340,10 @@ function Eh({ at: e, keep: t, under: a = t, span: s, above: o, tune: n, work: i,
       })
     );
   }, ie = () => {
+    if (activeSweepFinish === ie) activeSweepFinish = null;
     X?.end(), X = null, Q.end(), Ye?.skipTransition(), S.remove(), S.width = S.height = 1, Po = !1, v && (v.inert = !1, R?.isConnected && document.activeElement === document.body && R.focus({ preventScroll: !0 }));
   };
+  activeSweepFinish = ie;
   return Promise.all([i, Ho(c.gather)]).then(le).then(
     () => {
       Ge = performance.now(), $t = oa.gather, it = "snap";
@@ -4385,6 +4389,7 @@ const Ch = ["type", "data-state", "aria-busy", "aria-disabled", "disabled"], Ah 
 @media (prefers-reduced-motion:reduce){[data-glass-letter]{animation:glass-fade .15s ease-out both}}
 `;
 const isSweeping = () => Po;
+const finishActiveSweep = () => { activeSweepFinish?.(); };
 export {
   go as getGlassEngine,
   vt as stepSpring,
@@ -4398,5 +4403,6 @@ export {
   Eh as sweepPage,
   Rh as sweepFrom,
   gl as SWEEP,
-  isSweeping
+  isSweeping,
+  finishActiveSweep
 };

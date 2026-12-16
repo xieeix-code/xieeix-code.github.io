@@ -98,6 +98,9 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
   const canvas = document.createElement('canvas');
   canvas.className = 'liquid-glass-canvas';
   canvas.setAttribute('aria-hidden', 'true');
+  canvas.width = 0;
+  canvas.height = 0;
+  canvas.style.cssText = 'position:absolute;max-width:none;pointer-events:none;width:0;height:0;';
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
@@ -372,9 +375,18 @@ function mountGlassTabs(container, engineMod) {
   const canvas = document.createElement('canvas');
   canvas.className = 'glass-tabs-lens';
   canvas.setAttribute('aria-hidden', 'true');
+  canvas.width = 0;
+  canvas.height = 0;
+  canvas.hidden = true;
+  canvas.style.cssText = 'position:absolute;z-index:30;max-width:none;pointer-events:none;';
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
+  const prevTouchAction = container.style.touchAction;
+  const prevUserSelect = container.style.userSelect;
+  container.style.touchAction = 'pan-y';
+  container.style.userSelect = 'none';
+  container.style.userSelect = 'none';
   container.dataset.glassTabs = '';
   container.prepend(canvas);
 
@@ -458,8 +470,6 @@ function mountGlassTabs(container, engineMod) {
     const hostRect = container.getBoundingClientRect();
     const r = btn.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return null;
-    const hlRgb = engine.resolveColor(getComputedStyle(highlight).backgroundColor);
-    hlColor = [hlRgb[0], hlRgb[1], hlRgb[2]];
     const surfRgb = engine.resolveColor(resolveSurface(container.parentElement));
     surfColor = [surfRgb[0], surfRgb[1], surfRgb[2]];
     const trackRgb = engine.resolveColor(getComputedStyle(container).backgroundColor);
@@ -467,6 +477,12 @@ function mountGlassTabs(container, engineMod) {
       lerp(surfRgb[0], trackRgb[0], trackRgb[3]),
       lerp(surfRgb[1], trackRgb[1], trackRgb[3]),
       lerp(surfRgb[2], trackRgb[2], trackRgb[3])
+    ];
+    const hlRgb = engine.resolveColor(getComputedStyle(highlight).backgroundColor);
+    hlColor = [
+      lerp(trackBg[0], hlRgb[0], hlRgb[3]),
+      lerp(trackBg[1], hlRgb[1], hlRgb[3]),
+      lerp(trackBg[2], hlRgb[2], hlRgb[3])
     ];
     if (!active) activeTextColor = getComputedStyle(btn).color;
     return {
@@ -501,7 +517,9 @@ function mountGlassTabs(container, engineMod) {
     if (target) snapTo(target);
     delete container.dataset.glassMoving;
     delete container.dataset.glassTraveling;
-    view.dirty = true;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    canvas.hidden = true;
+    view.dirty = false;
   }
 
   const view = {
@@ -537,9 +555,14 @@ function mountGlassTabs(container, engineMod) {
       if (lifted && 'glassMoving' in container.dataset) container.dataset.glassTraveling = '';
       else delete container.dataset.glassTraveling;
       const m5 = stepSpring(lift, lifted ? 1 : 0, SPRINGS.press, dt);
+      const lit = engine.lit(view);
+      if (!pressing && dragX === null && Math.abs(sx.x - goal.x) < 0.4 && Math.abs(lift.x) < 0.015 && Math.abs(lift.v) < 0.25 && !lit) {
+        settle();
+        return false;
+      }
       const moving = m1 || m2 || m3 || m4 || m5;
-      if (!moving && !pressing && !engine.lit(view)) settle();
-      return moving;
+      if (!moving && !pressing && !lit) settle();
+      return moving || lit;
     },
     lens() {
       if (!active || !target) return null;
@@ -647,6 +670,7 @@ function mountGlassTabs(container, engineMod) {
     if (!active) {
       snapTo(prev);
       active = true;
+      canvas.hidden = false;
     }
     target = next;
     engine.wake();
@@ -663,6 +687,8 @@ function mountGlassTabs(container, engineMod) {
     engine.wake();
   };
 
+  let suppressClick = false;
+
   const onUp = (e) => {
     if (e.pointerId !== pointerId) return;
     pointerId = -1;
@@ -673,14 +699,17 @@ function mountGlassTabs(container, engineMod) {
     if (moved && dragX !== null && e.type === 'pointerup') {
       const hit = nearestItem(dragX);
       if (hit && hit.el.getAttribute('aria-pressed') !== 'true') hit.el.click();
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 0);
     }
     dragX = null;
     engine.wake();
   };
 
   const onDown = (e) => {
-    if (e.button !== 0 || pointerId !== -1 || reducedMotion.matches || !target) return;
-    if (!e.target.closest('button')) return;
+    if (e.button !== 0 || pointerId !== -1 || reducedMotion.matches) return;
+    if (!target) target = measureActive();
+    if (!target) return;
     pressing = true;
     pointerId = e.pointerId;
     moved = false;
@@ -688,6 +717,7 @@ function mountGlassTabs(container, engineMod) {
     if (!active) {
       snapTo(target);
       active = true;
+      canvas.hidden = false;
     }
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -695,7 +725,17 @@ function mountGlassTabs(container, engineMod) {
     engine.wake();
   };
 
+  const onClickCapture = (e) => {
+    if (!suppressClick || !e.isTrusted) return;
+    suppressClick = false;
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  const onDragStart = (e) => e.preventDefault();
+
   container.addEventListener('pointerdown', onDown);
+  container.addEventListener('click', onClickCapture, true);
+  container.addEventListener('dragstart', onDragStart);
   const mo = new MutationObserver(() => updateTarget(true));
   buttons.forEach(btn => mo.observe(btn, { attributes: true, attributeFilter: ['aria-pressed'] }));
 
@@ -705,11 +745,18 @@ function mountGlassTabs(container, engineMod) {
   });
   ro.observe(container);
 
-  const onLangChange = () => {
+  const onThemeOrLangChange = () => {
     syncHighlights();
-    if (!active) updateTarget(false);
+    const measured = measureActive();
+    if (measured) target = measured;
+    if (active) {
+      view.dirty = true;
+      engine.wake();
+    }
   };
-  document.addEventListener('site:languagechange', onLangChange);
+  document.addEventListener('site:languagechange', onThemeOrLangChange);
+  const themeMo = new MutationObserver(onThemeOrLangChange);
+  themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   engine.add(view);
 
@@ -718,11 +765,16 @@ function mountGlassTabs(container, engineMod) {
       engine.remove(view);
       mo.disconnect();
       ro.disconnect();
-      document.removeEventListener('site:languagechange', onLangChange);
+      themeMo.disconnect();
+      document.removeEventListener('site:languagechange', onThemeOrLangChange);
       container.removeEventListener('pointerdown', onDown);
+      container.removeEventListener('click', onClickCapture, true);
+      container.removeEventListener('dragstart', onDragStart);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      container.style.touchAction = prevTouchAction;
+      container.style.userSelect = prevUserSelect;
       canvas.remove();
       highlight.remove();
       delete container.dataset.glassTabs;
@@ -730,6 +782,77 @@ function mountGlassTabs(container, engineMod) {
       delete container.dataset.glassTraveling;
     }
   };
+}
+
+// Lightweight horizontal drag-to-switch for .segmented controls when in Minimal mode
+// so 【Minimal / Liquid】 and 【English / 中文】 can always be dragged left & right in both themes.
+function bindMinimalSegmentedDrag(container) {
+  if (!container) return;
+  const buttons = [...container.querySelectorAll('button')];
+  if (buttons.length < 2) return;
+  let pid = -1;
+  let startX = 0;
+  let baseLeft = 0;
+  let maxShift = 0;
+  let lastDx = 0;
+  let dragged = false;
+  let suppress = false;
+
+  container.style.touchAction = 'pan-y';
+  container.style.userSelect = 'none';
+  container.addEventListener('dragstart', e => e.preventDefault());
+  container.addEventListener('click', e => {
+    if (!suppress || !e.isTrusted) return;
+    suppress = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
+
+  const onMove = (e) => {
+    if (e.pointerId !== pid) return;
+    const dx = e.clientX - startX;
+    if (!dragged && Math.abs(dx) < 4) return;
+    dragged = true;
+    container.dataset.segDragging = '';
+    const minDx = -baseLeft;
+    const maxDx = maxShift - baseLeft;
+    lastDx = Math.max(minDx, Math.min(maxDx, dx));
+    container.style.setProperty('--seg-drag-x', `${lastDx.toFixed(1)}px`);
+  };
+
+  const onUp = (e) => {
+    if (e.pointerId !== pid) return;
+    pid = -1;
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    if (dragged && e.type === 'pointerup') {
+      const rect = container.getBoundingClientRect();
+      const relX = e.clientX - rect.left;
+      const targetBtn = relX >= rect.width / 2 ? buttons[1] : buttons[0];
+      if (targetBtn.getAttribute('aria-pressed') !== 'true') targetBtn.click();
+      suppress = true;
+      setTimeout(() => { suppress = false; }, 0);
+    }
+    delete container.dataset.segDragging;
+    container.style.removeProperty('--seg-drag-x');
+    dragged = false;
+  };
+
+  container.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || pid !== -1 || container.hasAttribute('data-glass-tabs')) return;
+    const activeIdx = buttons[1].getAttribute('aria-pressed') === 'true' ? 1 : 0;
+    const w = container.clientWidth - 6;
+    maxShift = Math.max(0, w / 2);
+    baseLeft = activeIdx === 1 ? maxShift : 0;
+    pid = e.pointerId;
+    startX = e.clientX;
+    lastDx = 0;
+    dragged = false;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  });
 }
 
 export function initLiquidGlassCards() {
@@ -892,18 +1015,28 @@ export function initLiquidGlassCards() {
       if (!liquidUiMounted) {
         liquidUiMounted = true;
         window.__liquidIsSweeping = () => engineMod.isSweeping();
-        window.__liquidSweepTheme = (button, work, change) => engineMod.sweepPage({
-          ...engineMod.sweepFrom(button, SWEEP_CONFIG.from),
-          tune: {
-            run: SWEEP_CONFIG.run,
-            tight: SWEEP_CONFIG.tight,
-            curve: SWEEP_CONFIG.curve,
-            alpha: SWEEP_CONFIG.alpha,
-            swell: SWEEP_CONFIG.swell
-          },
-          work,
-          change
-        });
+        window.__liquidSweepTheme = (button, work, change) => {
+          if (engineMod.isSweeping()) engineMod.finishActiveSweep();
+          return engineMod.sweepPage({
+            ...engineMod.sweepFrom(button, SWEEP_CONFIG.from),
+            tune: {
+              run: SWEEP_CONFIG.run,
+              tight: SWEEP_CONFIG.tight,
+              curve: SWEEP_CONFIG.curve,
+              alpha: SWEEP_CONFIG.alpha,
+              swell: SWEEP_CONFIG.swell,
+              wave: {
+                anticipation: 0.16,
+                travel: 1.35,
+                rimFade: 1.35,
+                hairlineFade: 0.9,
+                particleLife: 1.35
+              }
+            },
+            work,
+            change
+          });
+        };
         activeTabs = [...document.querySelectorAll('.appearance-switch, .language-switch')]
           .map(el => mountGlassTabs(el, engineMod))
           .filter(Boolean);
@@ -928,9 +1061,14 @@ export function initLiquidGlassCards() {
     });
   };
 
+  const bindSegDrags = () => {
+    document.querySelectorAll('.appearance-switch, .language-switch').forEach(bindMinimalSegmentedDrag);
+  };
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { sync(); prewarm(); }, { once: true });
+    document.addEventListener('DOMContentLoaded', () => { bindSegDrags(); sync(); prewarm(); }, { once: true });
   } else {
+    bindSegDrags();
     sync();
     prewarm();
   }

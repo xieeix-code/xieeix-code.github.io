@@ -51,7 +51,6 @@
         preparedScenes.set(src, pending);
       }
       if (typeof window.__liquidSweepTheme === 'function') {
-        if (window.__liquidIsSweeping?.()) return;
         const started = window.__liquidSweepTheme(button, pending, () => {
           if (version === changeVersion) applyTheme(theme);
         });
@@ -76,7 +75,6 @@
     applyTheme(root.dataset.theme);
     button.hidden = false;
     button.addEventListener('click', () => {
-      if (root.dataset.style === 'liquid' && window.__liquidIsSweeping?.()) return;
       preference = (preference || requestedTheme || root.dataset.theme) === 'dark' ? 'light' : 'dark';
       changeTheme(preference);
       try { localStorage.setItem('theme', preference); } catch { /* Keep the selection for this page. */ }

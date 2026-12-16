@@ -60,12 +60,19 @@ const { pathToFileURL } = require('node:url');
   // Verify index.html, liquid.css, and standalone WebGL2 engine exports.
   const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   assert(html.includes('type="module" src="/assets/js/liquid-glass-cards.js'));
+  assert(html.includes('href="mailto:yhxieeix@outlook.com">yhxieeix@outlook.com</a>'));
+  assert(!html.includes('yhxieeix@gmail.com'));
+
   const css = fs.readFileSync(path.join(__dirname, '../assets/css/liquid.css'), 'utf8');
   assert(css.includes('.liquid-glass-underlay'));
   assert(css.includes('.liquid-scene-img'));
   assert(css.includes('.segmented[data-glass-tabs]'));
   assert(css.includes('.publication::before'));
-  assert(css.includes('blur(48px) saturate(135%)'));
+  assert(css.includes(':not(.liquid-glass-canvas):not(.publication-year)'));
+  assert(css.includes('[data-glass-host]:not(.publication)'));
+  assert(css.includes('--popover-filter: blur(16px) saturate(108%)'));
+  assert(css.includes('.is-preview .detail-panel:popover-open'));
+  assert(!css.includes('@supports (background-clip: border-area)'));
   assert(!css.includes('#search-panel[data-glass-popup]'));
   assert(!css.includes('.search-panel'));
 
@@ -73,7 +80,7 @@ const { pathToFileURL } = require('node:url');
   assert(baseCss.includes('scrollbar-gutter: stable'));
 
   const engineMod = await import(pathToFileURL(path.join(__dirname, '../assets/js/liquid-glass-engine.js')).href);
-  for (const name of ['getGlassEngine', 'stepSpring', 'sweepPage', 'sweepFrom', 'isSweeping']) {
+  for (const name of ['getGlassEngine', 'stepSpring', 'sweepPage', 'sweepFrom', 'isSweeping', 'finishActiveSweep']) {
     assert.equal(typeof engineMod[name], 'function', 'missing export ' + name);
   }
   assert.equal(engineMod.createGlassPopup, undefined);

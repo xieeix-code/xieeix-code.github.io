@@ -81,7 +81,7 @@
     --shade: 0 4 14;
     --frost-filter: blur(11px) saturate(106%);
     --bar-filter: blur(12px) saturate(106%);
-    --popover-filter: blur(48px) saturate(135%);
+    --popover-filter: blur(16px) saturate(108%);
     --clear-sheen: linear-gradient(180deg, rgb(225 240 255 / 9%) 0%, transparent 13%, transparent 88%, rgb(190 220 255 / 5%) 100%);
     --clear-sheen-hover: linear-gradient(180deg, rgb(210 232 255 / 16%) 0%, rgb(180 214 255 / 4%) 50%, rgb(195 224 255 / 10%) 100%);
     --rim-stroke: rgb(215 235 255 / 34%);
@@ -113,7 +113,7 @@
       inset 0 0 10px rgb(200 228 255 / 15%),
       0 3px 10px rgb(var(--shade) / 34%);
     --badge-over-media: linear-gradient(165deg, rgb(14 26 44 / 88%), rgb(10 19 34 / 82%));
-    --popover-fill: linear-gradient(180deg, rgb(12 24 44 / 44%), rgb(8 18 34 / 38%));
+    --popover-fill: linear-gradient(180deg, rgb(10 20 38 / 50%), rgb(7 15 28 / 44%));
     --popover-shadow:
       inset 1px 1px 1.5px rgb(240 248 255 / 54%),
       inset 0 -2px 4px rgb(var(--shade) / 44%),
@@ -123,17 +123,8 @@
     --progress: linear-gradient(90deg, #74abff, #9ee5ff);
   }
 
-  /* Paint the 135deg liquid specular rim strictly inside the 1px border ring, leaving the interior 100% transparent. */
-  @supports (background-clip: border-area) {
-    :root[data-style="liquid"] {
-      --glass-border: transparent;
-      --glass-border-strong: transparent;
-      --glass-surface: var(--liquid-rim) border-area, var(--clear-sheen) padding-box;
-      --glass-surface-hover: var(--liquid-rim-strong) border-area, var(--clear-sheen-hover) padding-box;
-      --active-surface: var(--liquid-rim-strong) border-area, var(--active-glint) padding-box;
-      --popover-surface: var(--liquid-rim-strong) border-area, var(--popover-fill) padding-box;
-    }
-  }
+  /* Keep border-box / padding-box backgrounds (never background-clip: border-area on backdrop-filter elements,
+     which disables Gaussian backdrop-filter rendering in Chromium/Blink). */
 
   [data-style="liquid"] body { isolation: isolate; }
 
@@ -238,9 +229,8 @@
     box-shadow: var(--pill-meniscus);
   }
 
-  /* Hoist publication blur onto ::before so hovering Detail keeps Research card blurred while letting .is-preview .detail-panel blur independently. */
+  /* Hoist publication blur onto ::before (WITHOUT isolation:isolate, which would form a Backdrop Root and block .detail-panel blur!). */
   :root[data-style="liquid"] .publication {
-    isolation: isolate;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -248,14 +238,22 @@
     content: "";
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: 0;
     border-radius: inherit;
     pointer-events: none;
     -webkit-backdrop-filter: var(--frost-filter);
     backdrop-filter: var(--frost-filter);
   }
+  :root[data-style="liquid"] .publication > :not(.liquid-glass-canvas):not(.publication-year) {
+    position: relative;
+    z-index: 1;
+  }
+  :root[data-style="liquid"] .publication > .publication-year { z-index: 2; }
   :root[data-style="liquid"]:not([data-theme="dark"]) .publication[data-glass-ready]::before { display: none; }
-  [data-style="liquid"] .publication:has(.is-preview) { z-index: 3; }
+  :root[data-style="liquid"] .publication:has(.is-preview) {
+    z-index: 3;
+    transform: none;
+  }
   [data-style="liquid"] .is-preview .detail-panel {
     border: 1px solid var(--glass-border-strong);
     border-radius: 18px;
@@ -263,6 +261,11 @@
     box-shadow: var(--popover-shadow);
     -webkit-backdrop-filter: var(--popover-filter);
     backdrop-filter: var(--popover-filter);
+  }
+  [data-style="liquid"] .is-preview .detail-panel:popover-open {
+    position: fixed;
+    inset: auto;
+    margin: 0;
   }
 
   /* Nested badges & action pills inside cards: transparent interior + liquid meniscus rim (zero nested BackdropFilter). */
@@ -420,14 +423,19 @@
   :where(:root[data-style="liquid"]:not([data-theme="dark"]) [data-glass-host]) {
     position: relative;
   }
-  :root[data-style="liquid"]:not([data-theme="dark"]) [data-glass-host] {
+  :root[data-style="liquid"]:not([data-theme="dark"]) [data-glass-host]:not(.publication) {
     isolation: isolate;
   }
-  :root[data-style="liquid"]:not([data-theme="dark"]) .liquid-glass-canvas {
+  .liquid-glass-canvas {
     position: absolute;
     z-index: -1;
+    width: 0;
+    height: 0;
     max-width: none;
     pointer-events: none;
+  }
+  :root[data-style="liquid"] .publication > .liquid-glass-canvas {
+    z-index: 0;
   }
   :root[data-style="liquid"]:not([data-theme="dark"]) :is(.profile, .intro, .research-summary, #research .entry, #projects .entry)[data-glass-ready],
   :root[data-style="liquid"]:not([data-theme="dark"]) :is(.profile, .intro, .research-summary, #research .entry, #projects .entry)[data-glass-ready]:is(:hover, :focus-within) {
@@ -468,9 +476,11 @@
   }
   :root[data-style="liquid"] .segmented[data-glass-moving] .glass-tab-highlight { opacity: 0; }
   :root[data-style="liquid"] .segmented[data-glass-traveling] button[aria-pressed="true"] { color: var(--muted); }
-  :root[data-style="liquid"] .glass-tabs-lens {
+  .glass-tabs-lens {
     position: absolute;
     z-index: 30;
+    width: 0;
+    height: 0;
     max-width: none;
     pointer-events: none;
   }

@@ -4,6 +4,45 @@ document.querySelectorAll('.publication-resources').forEach((resources) => {
   const arrow = button.querySelector('.detail-arrow');
   let pinned = false;
   let revision = 0;
+  let popoverOpen = false;
+
+  function syncPopoverRect() {
+    if (!popoverOpen || typeof resources.getBoundingClientRect !== 'function') return;
+    const rect = resources.getBoundingClientRect();
+    panel.style.left = `${rect.left}px`;
+    panel.style.top = `${rect.bottom}px`;
+    panel.style.width = `${rect.width}px`;
+  }
+
+  function closePopover() {
+    if (!popoverOpen) return;
+    popoverOpen = false;
+    window.removeEventListener('scroll', syncPopoverRect, true);
+    window.removeEventListener('resize', syncPopoverRect);
+    try { panel.hidePopover?.(); } catch { /* Popover may already be closed. */ }
+    panel.removeAttribute?.('popover');
+    if (panel.style) {
+      panel.style.left = '';
+      panel.style.top = '';
+      panel.style.width = '';
+    }
+  }
+
+  function openLiquidPopover() {
+    if (popoverOpen || typeof panel.showPopover !== 'function') return;
+    if (document.documentElement?.dataset?.style !== 'liquid') return;
+    panel.setAttribute('popover', 'manual');
+    popoverOpen = true;
+    syncPopoverRect();
+    try {
+      panel.showPopover();
+    } catch {
+      closePopover();
+      return;
+    }
+    window.addEventListener('scroll', syncPopoverRect, true);
+    window.addEventListener('resize', syncPopoverRect);
+  }
 
   async function render(preview = false) {
     const current = ++revision;
@@ -11,11 +50,16 @@ document.querySelectorAll('.publication-resources').forEach((resources) => {
     button.setAttribute('aria-expanded', String(expanded));
     arrow.textContent = pinned ? '▴' : '▾';
     if (expanded) {
-      resources.classList.toggle('is-preview', !pinned);
+      const isPreview = !pinned;
+      resources.classList.toggle('is-preview', isPreview);
+      if (!isPreview) closePopover();
       if (panel.hidden) {
         panel.hidden = false;
+        if (isPreview) openLiquidPopover();
         // Establish the folded shape before the transition starts.
         void panel.offsetWidth;
+      } else if (isPreview) {
+        openLiquidPopover();
       }
       panel.classList.toggle('is-folded', false);
     } else {
@@ -23,6 +67,7 @@ document.querySelectorAll('.publication-resources').forEach((resources) => {
       const animations = panel.getAnimations?.();
       if (animations?.length) await Promise.allSettled(animations.map(animation => animation.finished));
       if (current !== revision) return;
+      closePopover();
       panel.hidden = true;
       resources.classList.toggle('is-preview', false);
     }
