@@ -10,9 +10,9 @@
     --accent: #063f73;
     --accent-hover: #032b52;
     --accent-fill: #155489;
-    --scene: url("/images/themes/liquid-mountains.webp");
-    /* Raw sky & snow peaks at top, gentle alpine mist over the lower dark pine ridges for dark-text legibility. */
-    --veil: linear-gradient(180deg, transparent 0%, rgb(226 238 250 / 14%) 45%, rgb(223 236 249 / 52%) 100%);
+    --scene: url("/images/themes/liquid-coast.webp");
+    /* Even, luminous veil harmonizing sunlit azure sky, soft horizon, shallow turquoise sea, and pale sand. */
+    --veil: linear-gradient(180deg, rgb(240 248 255 / 18%) 0%, rgb(242 250 255 / 22%) 52%, rgb(250 247 240 / 18%) 100%);
     --shade: 14 38 66;
     --frost-filter: blur(11px) saturate(105%);
     --bar-filter: blur(12px) saturate(105%);
@@ -383,10 +383,6 @@
       grid-template-rows: 0fr;
       margin-top: 0;
       padding-block: 0;
-    }
-    [data-style="liquid"] .is-preview .detail-panel.is-folded {
-      transform: translateY(-8px) scale(.96);
-      border-radius: 18px;
     }
     [data-style="liquid"] .is-preview .detail-panel p { overflow: visible; }
   }

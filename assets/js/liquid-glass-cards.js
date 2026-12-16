@@ -7,7 +7,7 @@
 //    - Segmented controls (.appearance-switch, .language-switch) -> GlassTabs WebGL2 travel lens (exact 154x40 size)
 
 const TARGET_SELECTOR = '.profile, .intro, .research-summary, #research .entry, #projects .entry, #honors .plain-list li';
-const LIGHT_SCENE_SRC = '/images/themes/liquid-mountains.webp';
+const LIGHT_SCENE_SRC = '/images/themes/liquid-coast.webp';
 const DARK_SCENE_SRC = '/images/themes/liquid-stars.svg';
 const LIGHT_PAGE_FALLBACK = '#dce8f5';
 const DARK_PAGE_FALLBACK = '#070d18';
@@ -125,9 +125,9 @@ function paintLightWallpaperPatch(ctx, img, originX, originY, patchW, patchH, vw
 
   // Exact Light --veil gradient from assets/css/liquid.css mapped to viewport Y.
   const veil = ctx.createLinearGradient(0, -originY, 0, vh - originY);
-  veil.addColorStop(0, 'rgba(226, 238, 250, 0)');
-  veil.addColorStop(0.45, 'rgba(226, 238, 250, 0.14)');
-  veil.addColorStop(1, 'rgba(223, 236, 249, 0.52)');
+  veil.addColorStop(0, 'rgba(240, 248, 255, 0.18)');
+  veil.addColorStop(0.52, 'rgba(242, 250, 255, 0.22)');
+  veil.addColorStop(1, 'rgba(250, 247, 240, 0.18)');
   ctx.fillStyle = veil;
   ctx.fillRect(0, 0, patchW, patchH);
 }

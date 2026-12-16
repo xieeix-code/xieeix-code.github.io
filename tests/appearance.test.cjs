@@ -109,7 +109,7 @@ assert.equal(load().root.dataset.refraction, undefined);
     assert.equal(page.root.dataset.style, 'liquid');
     assert.equal(page.root.dataset.theme, theme);
     assert.deepEqual(page.pressed(), ['liquid']);
-    assert.deepEqual([...page.decodedImages].sort(), ['/images/themes/liquid-mountains.webp', '/images/themes/liquid-stars.svg']);
+    assert.deepEqual([...page.decodedImages].sort(), ['/images/themes/liquid-coast.webp', '/images/themes/liquid-stars.svg']);
     page.select('minimal');
     assert.deepEqual(page.pressed(), ['minimal']);
     assert.equal(page.root.dataset.style, 'liquid');

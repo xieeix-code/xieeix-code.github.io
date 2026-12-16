@@ -46,8 +46,8 @@
         return;
       }
       if (appearance === 'liquid') {
-        const activeScene = root.dataset.theme === 'dark' ? 'stars.svg' : 'mountains.webp';
-        const inactiveScene = activeScene === 'stars.svg' ? 'mountains.webp' : 'stars.svg';
+        const activeScene = root.dataset.theme === 'dark' ? 'stars.svg' : 'coast.webp';
+        const inactiveScene = activeScene === 'stars.svg' ? 'coast.webp' : 'stars.svg';
         const activeReady = prepareScene(activeScene);
         prepareScene(inactiveScene); // Warm the opposite theme in parallel without blocking this click.
         await activeReady;
@@ -73,7 +73,7 @@
 
     // Pre-warm the active theme wallpaper during idle time so the very first click on Liquid is instant.
     window.requestIdleCallback?.(() => {
-      prepareScene(root.dataset.theme === 'dark' ? 'stars.svg' : 'mountains.webp');
+      prepareScene(root.dataset.theme === 'dark' ? 'stars.svg' : 'coast.webp');
     });
 
     buttons.forEach(button => {

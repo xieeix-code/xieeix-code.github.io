@@ -42,7 +42,7 @@
       return;
     }
     if (root.dataset.style === 'liquid') {
-      const src = theme === 'dark' ? '/images/themes/liquid-stars.svg' : '/images/themes/liquid-mountains.webp';
+      const src = theme === 'dark' ? '/images/themes/liquid-stars.svg' : '/images/themes/liquid-coast.webp';
       let pending = preparedScenes.get(src);
       if (!pending) {
         const background = new Image();

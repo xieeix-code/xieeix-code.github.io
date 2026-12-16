@@ -32,7 +32,6 @@ document.querySelectorAll('.publication-resources').forEach((resources) => {
     if (popoverOpen) return true;
     if (typeof panel.showPopover !== 'function') return false;
     if (document.documentElement?.dataset?.style !== 'liquid') return false;
-    panel.classList.toggle('is-folded', false);
     panel.setAttribute('popover', 'manual');
     popoverOpen = true;
     syncPopoverRect();
@@ -58,8 +57,8 @@ document.querySelectorAll('.publication-resources').forEach((resources) => {
       if (!isPreview) closePopover();
       if (panel.hidden) {
         panel.hidden = false;
-        if (isPreview && openLiquidPopover()) return;
-        // Establish the folded shape before the inline transition starts.
+        if (isPreview) openLiquidPopover();
+        // Establish the folded shape before the transition starts.
         void panel.offsetWidth;
       } else if (isPreview) {
         openLiquidPopover();
