@@ -2,6 +2,7 @@
 _site/
 .sass-cache/
 _testGlass/
+_qa/
 # Ignore the directory for local files during development
 local/
 
