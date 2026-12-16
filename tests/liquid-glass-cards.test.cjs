@@ -5,13 +5,22 @@ const { pathToFileURL } = require('node:url');
 
 (async () => {
   const modUrl = pathToFileURL(path.join(__dirname, '../assets/js/liquid-glass-cards.js')).href;
-  const { CARD_CONFIG, SWEEP_CONFIG, isLiquid, isLiquidLight, computeCoverRect } = await import(modUrl);
+  const {
+    CARD_CONFIG,
+    DARK_CARD_CONFIG,
+    SWEEP_CONFIG,
+    isLiquid,
+    isLiquidLight,
+    isLiquidDark,
+    getCardConfig,
+    computeCoverRect
+  } = await import(modUrl);
 
-  // Screenshot 1: GlassCard optical parameters + GlassCard defaults.
+  // Liquid Light GlassCard optical parameters (bendMode unified to radial).
   assert.equal(CARD_CONFIG.material, 'clear');
   assert.equal(CARD_CONFIG.tint, 0);
   assert.equal(CARD_CONFIG.blur, 2);
-  assert.equal(CARD_CONFIG.optics.bendMode, 'edge');
+  assert.equal(CARD_CONFIG.optics.bendMode, 'radial');
   assert.equal(CARD_CONFIG.optics.refraction, 1);
   assert.equal(CARD_CONFIG.optics.dispersion, 0.14);
   assert.equal(CARD_CONFIG.optics.light, 0.3);
@@ -19,12 +28,26 @@ const { pathToFileURL } = require('node:url');
   assert.equal(CARD_CONFIG.optics.saturation, 1);
   assert.equal(CARD_CONFIG.optics.shadow, 1);
 
-  // Reduced hover swell & disabled press light.
+  // Liquid Dark GlassCard optical parameters (matching user screenshot + same reduced swell & zero press light).
+  assert.equal(DARK_CARD_CONFIG.material, 'clear');
+  assert.equal(DARK_CARD_CONFIG.tint, 0);
+  assert.equal(DARK_CARD_CONFIG.blur, 1);
+  assert.equal(DARK_CARD_CONFIG.optics.bendMode, 'radial');
+  assert.equal(DARK_CARD_CONFIG.optics.refraction, 1);
+  assert.equal(DARK_CARD_CONFIG.optics.dispersion, 0.14);
+  assert.equal(DARK_CARD_CONFIG.optics.light, 1.2);
+  assert.equal(DARK_CARD_CONFIG.optics.rim, 1.6);
+  assert.equal(DARK_CARD_CONFIG.optics.saturation, 1);
+  assert.equal(DARK_CARD_CONFIG.optics.shadow, 1);
+
+  // Reduced hover swell & disabled press light shared across Light and Dark.
   assert.equal(CARD_CONFIG.pointerLight, false);
+  assert.equal(DARK_CARD_CONFIG.pointerLight, false);
+  assert.deepEqual(DARK_CARD_CONFIG.swell, CARD_CONFIG.swell);
   assert(CARD_CONFIG.swell.maxGrowPx > 0 && CARD_CONFIG.swell.maxGrowPx < 6);
   assert(CARD_CONFIG.swell.hoverScale > 1 && CARD_CONFIG.swell.hoverScale < 1.04);
 
-  // Screenshot 2: SweepPage exact parameters.
+  // SweepPage exact parameters.
   assert.deepEqual(SWEEP_CONFIG, {
     from: 'center',
     run: 1200,
@@ -34,7 +57,7 @@ const { pathToFileURL } = require('node:url');
     swell: 1
   });
 
-  // Theme activation guards: Minimal never activates Liquid UI or cards.
+  // Theme activation guards: Minimal never activates Liquid UI or cards; Light & Dark select their own config.
   assert.equal(isLiquid({ dataset: { style: 'liquid', theme: 'light' } }), true);
   assert.equal(isLiquid({ dataset: { style: 'liquid', theme: 'dark' } }), true);
   assert.equal(isLiquid({ dataset: { style: 'minimal', theme: 'light' } }), false);
@@ -42,7 +65,10 @@ const { pathToFileURL } = require('node:url');
   assert.equal(isLiquidLight({ dataset: { style: 'liquid', theme: 'light' } }), true);
   assert.equal(isLiquidLight({ dataset: { style: 'liquid' } }), true);
   assert.equal(isLiquidLight({ dataset: { style: 'liquid', theme: 'dark' } }), false);
-  assert.equal(isLiquidLight({ dataset: { style: 'minimal', theme: 'light' } }), false);
+  assert.equal(isLiquidDark({ dataset: { style: 'liquid', theme: 'dark' } }), true);
+  assert.equal(isLiquidDark({ dataset: { style: 'liquid', theme: 'light' } }), false);
+  assert.equal(getCardConfig({ dataset: { theme: 'light' } }), CARD_CONFIG);
+  assert.equal(getCardConfig({ dataset: { theme: 'dark' } }), DARK_CARD_CONFIG);
 
   // Wallpaper cover-rect math (wider viewport vs taller viewport).
   const wide = computeCoverRect(1920, 800, 1600, 1000);
@@ -57,17 +83,33 @@ const { pathToFileURL } = require('node:url');
   assert.equal(tall.x, -560);
   assert.equal(tall.y, 0);
 
-  // Verify index.html, liquid.css, and standalone WebGL2 engine exports.
+  // Verify index.html, liquid.css, theme-transition.css, and standalone WebGL2 engine exports.
   const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
   assert(html.includes('type="module" src="/assets/js/liquid-glass-cards.js'));
   assert(html.includes('href="mailto:yhxieeix@outlook.com">yhxieeix@outlook.com</a>'));
   assert(!html.includes('yhxieeix@gmail.com'));
 
+  const cardsSource = fs.readFileSync(path.join(__dirname, '../assets/js/liquid-glass-cards.js'), 'utf8');
+  assert(cardsSource.includes('#honors .plain-list li'));
+  assert(cardsSource.includes("radial: optics.bendMode === 'radial' ? 0.065 * Math.max(0, optics.refraction) : undefined"));
+  assert(cardsSource.includes('function syncPlacement()'));
+  assert(cardsSource.includes('function isHostInViewport()'));
+  assert(cardsSource.includes('entries[entries.length - 1]'));
+  assert(cardsSource.includes('if (!view.visible) canvas.hidden = true;'));
+  assert(cardsSource.includes("host.querySelector('.is-preview')"));
+
   const css = fs.readFileSync(path.join(__dirname, '../assets/css/liquid.css'), 'utf8');
-  assert(css.includes('.liquid-glass-underlay'));
+  assert(css.includes(':root[data-style="liquid"] .liquid-glass-underlay'));
+  assert(css.includes('#honors .plain-list li)[data-glass-ready]'));
+  assert(css.includes('#honors .plain-list li:is(:hover, :focus-within)'));
   assert(css.includes('.liquid-scene-img'));
   assert(css.includes('.segmented[data-glass-tabs]'));
   assert(css.includes('.publication::before'));
+  assert(css.includes(':root[data-style="liquid"] .publication[data-glass-ready]::before { display: none; }'));
+  assert(css.includes('scale: none !important;'));
+  assert(css.includes('[data-style="liquid"] .is-preview .detail-panel.is-folded'));
+  assert(!css.includes('opacity: .01'));
+  assert(css.includes('[data-style="liquid"] .profile[data-glass-host] { position: relative; top: auto; }'));
   assert(css.includes(':not(.liquid-glass-canvas):not(.publication-year)'));
   assert(css.includes('[data-glass-host]:not(.publication)'));
   assert(css.includes('--popover-filter: blur(16px) saturate(108%)'));
@@ -93,7 +135,7 @@ const { pathToFileURL } = require('node:url');
   assert.equal(engineMod.createGlassPopup, undefined);
   assert.equal(engineMod.isSweeping(), false);
 
-  console.log('PASS: liquid-glass-cards, SweepPage, GlassTabs, Detail blur hoist, and minimal search checks.');
+  console.log('PASS: liquid-glass-cards (Light/Dark radial + #honors), SweepPage, GlassTabs, Detail blur hoist, and minimal search checks.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

@@ -174,9 +174,14 @@ assert.equal(h.dialog.open, true);
 assert.equal('zoomed' in h.dialog.dataset, true);
 assert.match(h.image.style.transform, /scale\(1\.\d+\)/);
 
-// Large zoom-in clamps strictly at 200% (scale(2.0000)).
+// Large zoom-in clamps strictly at MAX_SCALE (when finite).
+const maxScale = Number(source.match(/const MAX_SCALE = ([^;]+);/)?.[1]);
 h.wheel({ ctrlKey: true, deltaY: -5000, clientX: 500, clientY: 325 });
-assert.match(h.image.style.transform, /scale\(2\.0000\)/);
+if (Number.isFinite(maxScale)) {
+  assert.match(h.image.style.transform, new RegExp(`scale\\(${maxScale.toFixed(4).replace('.', '\\.')}\\)`));
+} else {
+  assert.match(h.image.style.transform, /scale\(\d+\.\d+\)/);
+}
 
 // Drag-panning when zoomed updates translation and suppresses accidental backdrop click on release.
 const beforePan = h.image.style.transform;

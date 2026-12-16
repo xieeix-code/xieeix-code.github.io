@@ -1,21 +1,34 @@
 // Liquid theme WebGL2 enhancements (Minimal theme & Search stay untouched):
-// 1. Liquid Light large cards -> WebGL2 GlassCard (exact user optics, reduced swell, zero press light)
-//    with fixed underlay anchoring for overflow-clipped hosts (.profile) so no scrollbars/blank area appear.
+// 1. Liquid Light & Dark cards (10 large cards + 8 #honors rows) -> WebGL2 GlassCard (radial optics,
+//    reduced swell, zero press light) reused in-place across Light <-> Dark toggles, with fixed underlay
+//    anchoring for overflow-clipped hosts (.profile) so no scrollbars/blank area appear.
 // 2. Liquid Light & Dark:
 //    - Theme toggle (.theme-toggle) -> SweepPage circular wave transition
 //    - Segmented controls (.appearance-switch, .language-switch) -> GlassTabs WebGL2 travel lens (exact 154x40 size)
 
-const TARGET_SELECTOR = '.profile, .intro, .research-summary, #research .entry, #projects .entry';
-const SCENE_SRC = '/images/themes/liquid-mountains.webp';
-const PAGE_FALLBACK = '#dce8f5';
-const SURFACE_RGB = [220 / 255, 232 / 255, 245 / 255];
+const TARGET_SELECTOR = '.profile, .intro, .research-summary, #research .entry, #projects .entry, #honors .plain-list li';
+const LIGHT_SCENE_SRC = '/images/themes/liquid-mountains.webp';
+const DARK_SCENE_SRC = '/images/themes/liquid-stars.svg';
+const LIGHT_PAGE_FALLBACK = '#dce8f5';
+const DARK_PAGE_FALLBACK = '#070d18';
+const LIGHT_SURFACE_RGB = [220 / 255, 232 / 255, 245 / 255];
+const DARK_SURFACE_RGB = [7 / 255, 13 / 255, 24 / 255];
+const LIGHT_TINT_RGB = [1, 1, 1];
+const DARK_TINT_RGB = [32 / 255, 35 / 255, 43 / 255];
+
+// Tuned hover swell (~1/3 of upstream 6px max) with press light & press scale completely disabled.
+const CARD_SWELL = Object.freeze({
+  hoverScale: 1.012,
+  hoverGrow: 0.024,
+  maxGrowPx: 2
+});
 
 export const CARD_CONFIG = Object.freeze({
   material: 'clear',
   tint: 0.00,
   blur: 2.0,
   optics: Object.freeze({
-    bendMode: 'edge',
+    bendMode: 'radial',
     borderColor: [1, 1, 1],
     borderAlpha: 0.32,
     borderWidth: 0.95,
@@ -34,12 +47,38 @@ export const CARD_CONFIG = Object.freeze({
     cursorLight: false,
     shadow: 1.00
   }),
-  // Tuned hover swell (~1/3 of upstream 6px max) with press light & press scale completely disabled.
-  swell: Object.freeze({
-    hoverScale: 1.012,
-    hoverGrow: 0.024,
-    maxGrowPx: 2
+  swell: CARD_SWELL,
+  pointerLight: false
+});
+
+export const DARK_CARD_CONFIG = Object.freeze({
+  material: 'clear',
+  tint: 0.00,
+  blur: 1.0,
+  optics: Object.freeze({
+    bendMode: 'radial',
+    borderColor: [1, 1, 1],
+    borderAlpha: 0.45,
+    borderWidth: 0.95,
+    outlineColor: [0, 0, 0],
+    outlineAlpha: 0.17,
+    outlineWidth: 0.1,
+    frostMix: 1,
+    frostEdge: 1,
+    saturation: 1.00,
+    refraction: 1.00,
+    bendDepth: 0.34,
+    bendCurve: 12,
+    dispersion: 0.14,
+    magnify: 0,
+    light: 1.20,
+    rim: 1.60,
+    inner: 0.55,
+    mirror: 1.15,
+    cursorLight: false,
+    shadow: 1.00
   }),
+  swell: CARD_SWELL,
   pointerLight: false
 });
 
@@ -60,6 +99,14 @@ export function isLiquidLight(root = document.documentElement) {
   return root.dataset.style === 'liquid' && root.dataset.theme !== 'dark';
 }
 
+export function isLiquidDark(root = document.documentElement) {
+  return root.dataset.style === 'liquid' && root.dataset.theme === 'dark';
+}
+
+export function getCardConfig(root = document.documentElement) {
+  return root.dataset.theme === 'dark' ? DARK_CARD_CONFIG : CARD_CONFIG;
+}
+
 export function computeCoverRect(vw, vh, iw, ih) {
   const scale = Math.max(vw / iw, vh / ih);
   const w = iw * scale;
@@ -67,8 +114,8 @@ export function computeCoverRect(vw, vh, iw, ih) {
   return { x: (vw - w) / 2, y: (vh - h) / 2, w, h };
 }
 
-function paintWallpaperPatch(ctx, img, originX, originY, patchW, patchH, vw, vh) {
-  ctx.fillStyle = PAGE_FALLBACK;
+function paintLightWallpaperPatch(ctx, img, originX, originY, patchW, patchH, vw, vh) {
+  ctx.fillStyle = LIGHT_PAGE_FALLBACK;
   ctx.fillRect(0, 0, patchW, patchH);
 
   if (img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
@@ -76,7 +123,7 @@ function paintWallpaperPatch(ctx, img, originX, originY, patchW, patchH, vw, vh)
     ctx.drawImage(img, cover.x - originX, cover.y - originY, cover.w, cover.h);
   }
 
-  // Exact --veil gradient from assets/css/liquid.css mapped to viewport Y.
+  // Exact Light --veil gradient from assets/css/liquid.css mapped to viewport Y.
   const veil = ctx.createLinearGradient(0, -originY, 0, vh - originY);
   veil.addColorStop(0, 'rgba(226, 238, 250, 0)');
   veil.addColorStop(0.45, 'rgba(226, 238, 250, 0.14)');
@@ -85,16 +132,24 @@ function paintWallpaperPatch(ctx, img, originX, originY, patchW, patchH, vw, vh)
   ctx.fillRect(0, 0, patchW, patchH);
 }
 
+function paintDarkWallpaperPatch(ctx, cachedCanvas, originX, originY, patchW, patchH, vw, vh) {
+  ctx.fillStyle = DARK_PAGE_FALLBACK;
+  ctx.fillRect(0, 0, patchW, patchH);
+
+  if (cachedCanvas && cachedCanvas.width > 0 && cachedCanvas.height > 0) {
+    ctx.drawImage(cachedCanvas, -originX, -originY, vw, vh);
+  }
+}
+
 function parseRadius(value, w, h) {
   return value.endsWith('%') ? (Math.min(w, h) * parseFloat(value)) / 100 : parseFloat(value) || 0;
 }
 
-function mountCard(host, engineMod, getWallpaper, getUnderlay) {
+function mountCard(host, engineMod, getBackdrop, getUnderlay) {
   const engine = engineMod.getGlassEngine();
   if (!engine) return null;
 
   const { stepSpring, SPRINGS, clamp, DESIGN_UNIT } = engineMod;
-  const { optics, swell } = CARD_CONFIG;
   const canvas = document.createElement('canvas');
   canvas.className = 'liquid-glass-canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -104,22 +159,55 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  const csInit = getComputedStyle(host);
-  // Scroll containers like .profile (overflow-y: auto) cannot hold an overflowing shadow canvas
-  // without spawning scrollbars and blank scroll space, so anchor their canvas in a fixed underlay.
-  const useUnderlay = csInit.overflowX !== 'visible' || csInit.overflowY !== 'visible';
+  let useUnderlay = false;
   let anchor = null;
 
-  host.dataset.glassHost = '';
-  if (useUnderlay) {
-    anchor = document.createElement('div');
-    anchor.className = 'liquid-glass-anchor';
-    anchor.appendChild(canvas);
-    getUnderlay().appendChild(anchor);
-  } else {
-    // Prepend keeps p:last-child rules in .intro and .research-summary intact.
-    host.prepend(canvas);
+  function syncAnchorRect() {
+    if (!anchor) return;
+    const rect = host.getBoundingClientRect();
+    anchor.style.left = `${rect.left}px`;
+    anchor.style.top = `${rect.top}px`;
+    anchor.style.width = `${rect.width}px`;
+    anchor.style.height = `${rect.height}px`;
   }
+
+  // Scroll containers like .profile (overflow-y: auto on desktop) cannot hold an overflowing shadow canvas
+  // without spawning scrollbars and blank scroll space; re-check on resize as breakpoints flip overflow.
+  function syncPlacement() {
+    const cs = getComputedStyle(host);
+    const wantUnderlay = cs.overflowX !== 'visible' || cs.overflowY !== 'visible';
+    if (wantUnderlay === useUnderlay && (useUnderlay ? anchor?.isConnected : canvas.parentNode === host)) {
+      syncAnchorRect();
+      return;
+    }
+    useUnderlay = wantUnderlay;
+    if (useUnderlay) {
+      if (!anchor) {
+        anchor = document.createElement('div');
+        anchor.className = 'liquid-glass-anchor';
+      }
+      anchor.appendChild(canvas);
+      getUnderlay().appendChild(anchor);
+      syncAnchorRect();
+    } else {
+      // Prepend keeps p:last-child rules in .intro and .research-summary intact.
+      host.prepend(canvas);
+      if (anchor) {
+        anchor.remove();
+        anchor = null;
+      }
+    }
+  }
+
+  function isHostInViewport() {
+    const r = host.getBoundingClientRect();
+    const vh = window.innerHeight || 900;
+    const vw = window.innerWidth || 1440;
+    return r.width > 0 && r.height > 0 && r.bottom > -200 && r.top < vh + 200 && r.right > -200 && r.left < vw + 200;
+  }
+
+  host.dataset.glassHost = '';
+  syncPlacement();
 
   let w = 0;
   let h = 0;
@@ -133,15 +221,6 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
   const hoverY = { x: 0, v: 0 };
   const growSpring = { x: 1, v: 0 };
 
-  function syncAnchorRect() {
-    if (!anchor) return;
-    const rect = host.getBoundingClientRect();
-    anchor.style.left = `${rect.left}px`;
-    anchor.style.top = `${rect.top}px`;
-    anchor.style.width = `${rect.width}px`;
-    anchor.style.height = `${rect.height}px`;
-  }
-
   const wakeDirty = () => {
     syncAnchorRect();
     view.dirty = true;
@@ -153,13 +232,14 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
     ctx,
     dirty: true,
     repaint: false,
-    visible: false,
+    visible: isHostInViewport(),
     button: false,
     pull: false,
     choices: false,
     grow: 1,
     step(dt, reducedMotion) {
-      if (reducedMotion) {
+      const previewing = host.classList.contains('publication') && Boolean(host.querySelector('.is-preview'));
+      if (reducedMotion || previewing) {
         hoverX.x = hoverY.x = hoverX.v = hoverY.v = 0;
         growSpring.x = 1;
         growSpring.v = 0;
@@ -167,8 +247,8 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
         return false;
       }
       const targetHover = hovered ? 1 : 0;
-      const cap = 1 + (2 * swell.maxGrowPx) / Math.max(w, 1);
-      const targetGrow = hovered ? Math.min(swell.hoverScale, cap) : 1;
+      const cap = 1 + (2 * CARD_SWELL.maxGrowPx) / Math.max(w, 1);
+      const targetGrow = hovered ? Math.min(CARD_SWELL.hoverScale, cap) : 1;
       const m1 = stepSpring(hoverX, targetHover, SPRINGS.hoverX, dt);
       const m2 = stepSpring(hoverY, targetHover, SPRINGS.hoverY, dt);
       const m3 = stepSpring(growSpring, targetGrow, SPRINGS.press, dt);
@@ -177,6 +257,7 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
     },
     lens(refresh) {
       if (refresh) {
+        syncPlacement();
         w = host.offsetWidth;
         h = host.offsetHeight;
         syncAnchorRect();
@@ -191,6 +272,10 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
           : undefined;
       }
       if (w < 2 || h < 2) return null;
+
+      const dark = document.documentElement.dataset.theme === 'dark';
+      const cfg = dark ? DARK_CARD_CONFIG : CARD_CONFIG;
+      const { optics, swell } = cfg;
 
       const scaleNow = Math.max(0.5, growSpring.x);
       const wobblePx = Math.min(h * swell.hoverGrow, swell.maxGrowPx) / scaleNow;
@@ -242,14 +327,17 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
           saturation: optics.saturation,
           frostEdge: optics.frostEdge
         },
-        color: [1, 1, 1],
+        color: dark ? DARK_TINT_RGB : LIGHT_TINT_RGB,
         border: optics.borderColor,
         borderAlpha: optics.borderAlpha,
         borderWidth: optics.borderWidth,
-        surface: SURFACE_RGB,
+        outline: optics.outlineAlpha > 0
+          ? { color: optics.outlineColor, alpha: optics.outlineAlpha, width: optics.outlineWidth }
+          : undefined,
+        surface: dark ? DARK_SURFACE_RGB : LIGHT_SURFACE_RGB,
         edgeClear: 0.2,
         cursorLight: optics.cursorLight,
-        pointerLight: CARD_CONFIG.pointerLight,
+        pointerLight: cfg.pointerLight,
         reflection: {
           height: Math.max(1, h),
           live: false,
@@ -257,33 +345,35 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
             const box = host.getBoundingClientRect();
             const originX = box.left + (box.width - w) / 2 - padX;
             const originY = box.top + (box.height - h) / 2 - padTop;
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const bg = getBackdrop(dark, vw, vh);
             around.save();
             around.translate(-reach, -reach);
-            paintWallpaperPatch(
-              around,
-              getWallpaper(),
-              originX - reach,
-              originY - reach,
-              canvasW + 2 * reach,
-              canvasH + 2 * reach,
-              window.innerWidth,
-              window.innerHeight
-            );
+            if (dark) {
+              paintDarkWallpaperPatch(around, bg.source, originX - reach, originY - reach, canvasW + 2 * reach, canvasH + 2 * reach, vw, vh);
+            } else {
+              paintLightWallpaperPatch(around, bg.source, originX - reach, originY - reach, canvasW + 2 * reach, canvasH + 2 * reach, vw, vh);
+            }
             around.restore();
           }
         },
         refraction: {
           paint(back) {
-            const img = getWallpaper();
             const box = host.getBoundingClientRect();
             const originX = box.left + (box.width - w) / 2 - padX;
             const originY = box.top + (box.height - h) / 2 - padTop;
             const vw = window.innerWidth;
             const vh = window.innerHeight;
-            const key = `${Math.round(originX * 2)}:${Math.round(originY * 2)}:${canvasW}:${canvasH}:${vw}:${vh}:${img?.complete ? 1 : 0}`;
+            const bg = getBackdrop(dark, vw, vh);
+            const key = `${dark ? 'd' : 'l'}:${Math.round(originX * 2)}:${Math.round(originY * 2)}:${canvasW}:${canvasH}:${vw}:${vh}:${bg.ready ? 1 : 0}`;
             if (key === lastPaintKey) return false;
             lastPaintKey = key;
-            paintWallpaperPatch(back, img, originX, originY, canvasW, canvasH, vw, vh);
+            if (dark) {
+              paintDarkWallpaperPatch(back, bg.source, originX, originY, canvasW, canvasH, vw, vh);
+            } else {
+              paintLightWallpaperPatch(back, bg.source, originX, originY, canvasW, canvasH, vw, vh);
+            }
             return true;
           },
           refract: 44 * optics.refraction,
@@ -291,9 +381,10 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
           dispersion: optics.dispersion,
           blurCenter: 0.35,
           blurEdge: 2.2,
-          frost: clamp(CARD_CONFIG.tint),
-          blur: CARD_CONFIG.blur,
-          blurMix: optics.frostMix
+          frost: clamp(cfg.tint),
+          blur: cfg.blur,
+          blurMix: optics.frostMix,
+          radial: optics.bendMode === 'radial' ? 0.065 * Math.max(0, optics.refraction) : undefined
         },
         screenX: rect.left + rect.width / 2,
         screenY: rect.top + rect.height / 2,
@@ -301,6 +392,7 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
       };
     },
     drawn() {
+      canvas.hidden = false;
       if (!ready) {
         ready = true;
         host.dataset.glassReady = '';
@@ -326,13 +418,25 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
   host.addEventListener('pointerenter', onEnter);
   host.addEventListener('pointerleave', onLeave);
 
-  const io = new IntersectionObserver(([entry]) => {
-    view.visible = entry.isIntersecting;
-    wakeDirty();
-  });
+  const io = new IntersectionObserver((entries) => {
+    const last = entries[entries.length - 1];
+    view.visible = last ? last.isIntersecting : isHostInViewport();
+    if (view.visible) {
+      if (lastPaintKey) canvas.hidden = false;
+      wakeDirty();
+    }
+  }, { rootMargin: '200px 0px' });
   io.observe(host);
 
-  const ro = new ResizeObserver(wakeDirty);
+  const ro = new ResizeObserver(() => {
+    syncPlacement();
+    view.visible = isHostInViewport();
+    if (!view.visible) {
+      lastPaintKey = '';
+      canvas.hidden = true;
+    }
+    wakeDirty();
+  });
   ro.observe(host);
 
   engine.add(view);
@@ -340,12 +444,24 @@ function mountCard(host, engineMod, getWallpaper, getUnderlay) {
   return {
     repaint() {
       syncAnchorRect();
+      const vis = isHostInViewport();
+      if (vis !== view.visible) {
+        view.visible = vis;
+        if (vis) {
+          if (lastPaintKey) canvas.hidden = false;
+          wakeDirty();
+          return;
+        }
+      }
       if (!view.visible) return;
       view.repaint = true;
       engine.wake();
     },
     refresh() {
       lastPaintKey = '';
+      syncPlacement();
+      view.visible = isHostInViewport();
+      if (!view.visible) canvas.hidden = true;
       wakeDirty();
     },
     destroy() {
@@ -864,11 +980,48 @@ export function initLiquidGlassCards() {
   let sceneEl = null;
   let lightImg = null;
   let darkImg = null;
+  let darkCache = null;
+  let darkCacheKey = '';
   let enginePromise = null;
   let cardsMounted = false;
   let liquidUiMounted = false;
   let syncSeq = 0;
+  let mountToken = 0;
   let batchRaf = 0;
+
+  // Pre-rasterize the 4K starfield SVG + dark veil once per viewport size so 18 cards scroll at 120fps.
+  function getDarkBackdropCanvas(vw, vh) {
+    if (!darkImg || !darkImg.complete || darkImg.naturalWidth === 0) return null;
+    const key = `${vw}x${vh}`;
+    if (darkCache && darkCacheKey === key) return darkCache;
+    darkCache ||= document.createElement('canvas');
+    darkCache.width = Math.max(1, Math.round(vw));
+    darkCache.height = Math.max(1, Math.round(vh));
+    const c = darkCache.getContext('2d');
+    if (!c) return null;
+    c.fillStyle = DARK_PAGE_FALLBACK;
+    c.fillRect(0, 0, darkCache.width, darkCache.height);
+    // liquid-stars.svg has viewBox="0 0 3840 2160" + preserveAspectRatio="xMidYMid slice", matching object-fit: cover.
+    c.drawImage(darkImg, 0, 0, darkCache.width, darkCache.height);
+    const veil = c.createLinearGradient(0, 0, 0, darkCache.height);
+    veil.addColorStop(0, 'rgba(5, 10, 20, 0.16)');
+    veil.addColorStop(1, 'rgba(7, 14, 28, 0.28)');
+    c.fillStyle = veil;
+    c.fillRect(0, 0, darkCache.width, darkCache.height);
+    darkCacheKey = key;
+    return darkCache;
+  }
+
+  function getBackdrop(dark, vw, vh) {
+    if (dark) {
+      const source = getDarkBackdropCanvas(vw, vh);
+      return { source, ready: Boolean(source) };
+    }
+    return {
+      source: lightImg,
+      ready: Boolean(lightImg && lightImg.complete && lightImg.naturalWidth > 0)
+    };
+  }
 
   function ensureSceneBackdrop() {
     if (!sceneEl || !sceneEl.isConnected) {
@@ -887,7 +1040,7 @@ export function initLiquidGlassCards() {
       if (kind === 'light' && !lightImg) {
         lightImg = document.createElement('img');
         lightImg.className = 'liquid-scene-img liquid-scene-light';
-        lightImg.src = SCENE_SRC;
+        lightImg.src = LIGHT_SCENE_SRC;
         lightImg.alt = '';
         sceneEl.prepend(lightImg);
         const onReady = () => activeCards.forEach(item => item.refresh());
@@ -896,10 +1049,15 @@ export function initLiquidGlassCards() {
       } else if (kind === 'dark' && !darkImg) {
         darkImg = document.createElement('img');
         darkImg.className = 'liquid-scene-img liquid-scene-dark';
-        darkImg.src = '/images/themes/liquid-stars.svg';
+        darkImg.src = DARK_SCENE_SRC;
         darkImg.alt = '';
         sceneEl.prepend(darkImg);
-        darkImg.decode?.().catch(() => {});
+        const onReady = () => {
+          darkCacheKey = '';
+          activeCards.forEach(item => item.refresh());
+        };
+        darkImg.addEventListener('load', onReady, { once: true });
+        darkImg.decode?.().then(onReady).catch(() => {});
       }
     };
     // Decode only the active wallpaper immediately; warm the opposite wallpaper on idle so toggling never stutters.
@@ -916,6 +1074,8 @@ export function initLiquidGlassCards() {
       sceneEl = null;
       lightImg = null;
       darkImg = null;
+      darkCache = null;
+      darkCacheKey = '';
     }
     delete document.body.dataset.liquidScene;
   }
@@ -934,6 +1094,7 @@ export function initLiquidGlassCards() {
   const onResize = () => activeCards.forEach(item => item.refresh());
 
   function unmountCards() {
+    mountToken++;
     if (batchRaf) {
       cancelAnimationFrame(batchRaf);
       batchRaf = 0;
@@ -962,7 +1123,8 @@ export function initLiquidGlassCards() {
   }
 
   // Mount visible cards first, 2 per animation frame, so switching Minimal -> Liquid never drops frames.
-  function mountCardsBatched(engineMod, seq) {
+  function mountCardsBatched(engineMod) {
+    const token = ++mountToken;
     const hosts = [...document.querySelectorAll(TARGET_SELECTOR)];
     const vh = window.innerHeight || 900;
     hosts.sort((a, b) => {
@@ -980,10 +1142,10 @@ export function initLiquidGlassCards() {
     let idx = 0;
     const step = () => {
       batchRaf = 0;
-      if (seq !== syncSeq || !isLiquidLight(root)) return;
-      const end = Math.min(hosts.length, idx + 2);
+      if (token !== mountToken || !isLiquid(root)) return;
+      const end = Math.min(hosts.length, idx + 3);
       for (; idx < end; idx++) {
-        const mounted = mountCard(hosts[idx], engineMod, () => lightImg, getUnderlay);
+        const mounted = mountCard(hosts[idx], engineMod, getBackdrop, getUnderlay);
         if (mounted) activeCards.push(mounted);
       }
       if (idx < hosts.length) batchRaf = requestAnimationFrame(step);
@@ -994,10 +1156,9 @@ export function initLiquidGlassCards() {
   async function sync() {
     const seq = ++syncSeq;
     const wantLiquid = isLiquid(root);
-    const wantCards = isLiquidLight(root);
 
-    if (!wantCards) unmountCards();
     if (!wantLiquid) {
+      unmountCards();
       unmountLiquidUi();
       return;
     }
@@ -1006,6 +1167,13 @@ export function initLiquidGlassCards() {
     if (window.__appearanceTransitioning) return;
 
     ensureSceneBackdrop();
+
+    // Reuse all 18 mounted card instances synchronously across Light <-> Dark toggles so off-screen
+    // canvases hide immediately and visible cards repaint on the very next animation frame.
+    if (cardsMounted && liquidUiMounted) {
+      activeCards.forEach(item => item.refresh());
+      return;
+    }
 
     try {
       enginePromise ||= import('./liquid-glass-engine.js?v=20261216-7');
@@ -1042,8 +1210,10 @@ export function initLiquidGlassCards() {
           .filter(Boolean);
       }
 
-      if (isLiquidLight(root) && !cardsMounted && engineMod.getGlassEngine()) {
-        mountCardsBatched(engineMod, seq);
+      if (!cardsMounted && engineMod.getGlassEngine()) {
+        mountCardsBatched(engineMod);
+      } else if (cardsMounted) {
+        activeCards.forEach(item => item.refresh());
       }
     } catch {
       // Fall back silently to liquid.css when WebGL2 or module load is unavailable.

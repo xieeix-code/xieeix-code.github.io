@@ -249,10 +249,11 @@
     z-index: 1;
   }
   :root[data-style="liquid"] .publication > .publication-year { z-index: 2; }
-  :root[data-style="liquid"]:not([data-theme="dark"]) .publication[data-glass-ready]::before { display: none; }
+  :root[data-style="liquid"] .publication[data-glass-ready]::before { display: none; }
   :root[data-style="liquid"] .publication:has(.is-preview) {
     z-index: 3;
     transform: none;
+    scale: none !important;
   }
   [data-style="liquid"] .is-preview .detail-panel {
     border: 1px solid var(--glass-border-strong);
@@ -383,6 +384,10 @@
       margin-top: 0;
       padding-block: 0;
     }
+    [data-style="liquid"] .is-preview .detail-panel.is-folded {
+      transform: translateY(-8px) scale(.96);
+      border-radius: 18px;
+    }
     [data-style="liquid"] .is-preview .detail-panel p { overflow: visible; }
   }
 
@@ -410,25 +415,25 @@
     }
   }
 
-  /* WebGL2 GlassCard surface for Liquid Light large modules (fallback stays on liquid.css above). */
-  :root[data-style="liquid"]:not([data-theme="dark"]) .liquid-glass-underlay {
+  /* WebGL2 GlassCard surface for Liquid Light & Dark modules (10 large cards + 8 #honors rows; fallback stays on liquid.css above). */
+  :root[data-style="liquid"] .liquid-glass-underlay {
     position: fixed;
     inset: 0;
     z-index: 0;
     pointer-events: none;
   }
-  :root[data-style="liquid"]:not([data-theme="dark"]) .liquid-glass-anchor {
+  :root[data-style="liquid"] .liquid-glass-anchor {
     position: fixed;
     pointer-events: none;
   }
-  :root[data-style="liquid"]:not([data-theme="dark"]) .page {
+  :root[data-style="liquid"] .page {
     position: relative;
     z-index: 1;
   }
-  :where(:root[data-style="liquid"]:not([data-theme="dark"]) [data-glass-host]) {
+  :where(:root[data-style="liquid"] [data-glass-host]) {
     position: relative;
   }
-  :root[data-style="liquid"]:not([data-theme="dark"]) [data-glass-host]:not(.publication) {
+  :root[data-style="liquid"] [data-glass-host]:not(.publication) {
     isolation: isolate;
   }
   .liquid-glass-canvas {
@@ -442,14 +447,21 @@
   :root[data-style="liquid"] .publication > .liquid-glass-canvas {
     z-index: 0;
   }
-  :root[data-style="liquid"]:not([data-theme="dark"]) :is(.profile, .intro, .research-summary, #research .entry, #projects .entry)[data-glass-ready],
-  :root[data-style="liquid"]:not([data-theme="dark"]) :is(.profile, .intro, .research-summary, #research .entry, #projects .entry)[data-glass-ready]:is(:hover, :focus-within) {
+  :root[data-style="liquid"] #honors .plain-list li:is(:hover, :focus-within) {
+    z-index: 2;
+  }
+  :root[data-style="liquid"] :is(.profile, .intro, .research-summary, #research .entry, #projects .entry, #honors .plain-list li)[data-glass-ready],
+  :root[data-style="liquid"] :is(.profile, .intro, .research-summary, #research .entry, #projects .entry, #honors .plain-list li)[data-glass-ready]:is(:hover, :focus-within) {
     background: transparent;
     border-color: transparent;
     box-shadow: 0 16.5px 36px rgb(0 0 0 / 8%), 0 26.4px 55.9px rgb(0 0 0 / 8%);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     transform: none;
+  }
+  :root[data-style="liquid"][data-theme="dark"] :is(.profile, .intro, .research-summary, #research .entry, #projects .entry, #honors .plain-list li)[data-glass-ready],
+  :root[data-style="liquid"][data-theme="dark"] :is(.profile, .intro, .research-summary, #research .entry, #projects .entry, #honors .plain-list li)[data-glass-ready]:is(:hover, :focus-within) {
+    box-shadow: 0 16.5px 36px rgb(0 0 0 / 28%), 0 26.4px 55.9px rgb(0 0 0 / 24%);
   }
 
   /* GlassTabs WebGL2 travel lens on Minimal/Liquid and English/中文 (keeps exact 154x40 size). */
@@ -498,6 +510,7 @@
 
   @media (max-width: 760px) {
     [data-style="liquid"] .profile { margin: 0 0 24px; }
+    [data-style="liquid"] .profile[data-glass-host] { position: relative; top: auto; }
     [data-style="liquid"] :is(.intro, .research-summary) { padding: 16px; }
   }
 

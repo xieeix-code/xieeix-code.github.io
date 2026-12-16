@@ -29,8 +29,10 @@ document.querySelectorAll('.publication-resources').forEach((resources) => {
   }
 
   function openLiquidPopover() {
-    if (popoverOpen || typeof panel.showPopover !== 'function') return;
-    if (document.documentElement?.dataset?.style !== 'liquid') return;
+    if (popoverOpen) return true;
+    if (typeof panel.showPopover !== 'function') return false;
+    if (document.documentElement?.dataset?.style !== 'liquid') return false;
+    panel.classList.toggle('is-folded', false);
     panel.setAttribute('popover', 'manual');
     popoverOpen = true;
     syncPopoverRect();
@@ -38,10 +40,11 @@ document.querySelectorAll('.publication-resources').forEach((resources) => {
       panel.showPopover();
     } catch {
       closePopover();
-      return;
+      return false;
     }
     window.addEventListener('scroll', syncPopoverRect, true);
     window.addEventListener('resize', syncPopoverRect);
+    return true;
   }
 
   async function render(preview = false) {
@@ -55,8 +58,8 @@ document.querySelectorAll('.publication-resources').forEach((resources) => {
       if (!isPreview) closePopover();
       if (panel.hidden) {
         panel.hidden = false;
-        if (isPreview) openLiquidPopover();
-        // Establish the folded shape before the transition starts.
+        if (isPreview && openLiquidPopover()) return;
+        // Establish the folded shape before the inline transition starts.
         void panel.offsetWidth;
       } else if (isPreview) {
         openLiquidPopover();
@@ -65,7 +68,16 @@ document.querySelectorAll('.publication-resources').forEach((resources) => {
     } else {
       panel.classList.toggle('is-folded', true);
       const animations = panel.getAnimations?.();
-      if (animations?.length) await Promise.allSettled(animations.map(animation => animation.finished));
+      if (animations?.length) {
+        const done = Promise.allSettled(animations.map(animation => animation.finished));
+        if (popoverOpen && typeof setTimeout === 'function') {
+          let timer;
+          await Promise.race([done, new Promise(resolve => { timer = setTimeout(resolve, 260); })]);
+          clearTimeout(timer);
+        } else {
+          await done;
+        }
+      }
       if (current !== revision) return;
       closePopover();
       panel.hidden = true;
