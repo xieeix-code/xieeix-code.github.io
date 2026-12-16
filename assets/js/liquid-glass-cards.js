@@ -409,16 +409,21 @@ function mountGlassTabs(container, engineMod) {
   let wasTraveling = false;
   let hlColor = [1, 1, 1];
   let surfColor = [1, 1, 1];
+  let trackBg = [1, 1, 1];
   let activeTextColor = '#07192c';
 
   const sx = { x: 0, v: 0 };
+  const sy = { x: 0, v: 0 };
   const sw = { x: 0, v: 0 };
+  const sh = { x: 0, v: 0 };
   const lift = { x: 0, v: 0 };
 
   const snapTo = (rect) => {
     sx.x = rect.x;
+    sy.x = rect.y;
     sw.x = rect.w;
-    sx.v = sw.v = 0;
+    sh.x = rect.h;
+    sx.v = sy.v = sw.v = sh.v = 0;
   };
 
   const measureItems = () => {
@@ -454,9 +459,15 @@ function mountGlassTabs(container, engineMod) {
     const r = btn.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return null;
     const hlRgb = engine.resolveColor(getComputedStyle(highlight).backgroundColor);
-    hlColor = hlRgb[3] > 0.01 ? [hlRgb[0], hlRgb[1], hlRgb[2]] : [1, 1, 1];
+    hlColor = [hlRgb[0], hlRgb[1], hlRgb[2]];
     const surfRgb = engine.resolveColor(resolveSurface(container.parentElement));
     surfColor = [surfRgb[0], surfRgb[1], surfRgb[2]];
+    const trackRgb = engine.resolveColor(getComputedStyle(container).backgroundColor);
+    trackBg = [
+      lerp(surfRgb[0], trackRgb[0], trackRgb[3]),
+      lerp(surfRgb[1], trackRgb[1], trackRgb[3]),
+      lerp(surfRgb[2], trackRgb[2], trackRgb[3])
+    ];
     if (!active) activeTextColor = getComputedStyle(btn).color;
     return {
       x: r.left - hostRect.left + r.width / 2,
@@ -514,7 +525,9 @@ function mountGlassTabs(container, engineMod) {
       }
       const spring = dragX !== null ? SPRINGS.drag : SPRINGS.slide;
       const m1 = stepSpring(sx, goal.x, spring, dt);
-      const m2 = stepSpring(sw, goal.w, spring, dt);
+      const m2 = stepSpring(sy, goal.y, spring, dt);
+      const m3 = stepSpring(sw, goal.w, spring, dt);
+      const m4 = stepSpring(sh, goal.h, spring, dt);
       const traveling = dragX === null && Math.abs(sx.x - goal.x) > target.w * 0.06;
       if (wasTraveling && !traveling && !pressing) {
         engine.light(view, { brief: true });
@@ -523,8 +536,8 @@ function mountGlassTabs(container, engineMod) {
       const lifted = pressing || traveling;
       if (lifted && 'glassMoving' in container.dataset) container.dataset.glassTraveling = '';
       else delete container.dataset.glassTraveling;
-      const m3 = stepSpring(lift, lifted ? 1 : 0, SPRINGS.press, dt);
-      const moving = m1 || m2 || m3;
+      const m5 = stepSpring(lift, lifted ? 1 : 0, SPRINGS.press, dt);
+      const moving = m1 || m2 || m3 || m4 || m5;
       if (!moving && !pressing && !engine.lit(view)) settle();
       return moving;
     },
@@ -534,13 +547,13 @@ function mountGlassTabs(container, engineMod) {
       const l = clamp(lift.x);
       const rest = 1 - l;
       const padX = 16;
-      const itemH = target.h;
-      const padTop = Math.round(itemH * 0.3 + 6);
-      const padBottom = Math.round(itemH * 1.1 + 8);
+      const maxH = Math.max(target.h, sh.x);
+      const padTop = Math.round(maxH * 0.3 + 6);
+      const padBottom = Math.round(maxH * 1.1 + 8);
       const hostRect = container.getBoundingClientRect();
-      const unit = itemH / BASE_H;
+      const unit = sh.x / BASE_H;
       const hx = (sw.x / 2) * (1 + 0.12 * lRaw);
-      const hy = (itemH / 2) * (1 + 0.35 * lRaw);
+      const hy = (sh.x / 2) * (1 + 0.35 * lRaw);
       const bevel = lerp(BASE_H * 0.42, 62 * UNIT_SCALE, l);
       return {
         left: -padX,
@@ -549,7 +562,7 @@ function mountGlassTabs(container, engineMod) {
         height: container.offsetHeight + padTop + padBottom,
         unit,
         cx: padX + sx.x,
-        cy: padTop + target.y,
+        cy: padTop + sy.x,
         hx,
         hy,
         radius: 999,
@@ -578,7 +591,7 @@ function mountGlassTabs(container, engineMod) {
         cursorLight: true,
         pointerLight: true,
         reflection: {
-          height: itemH,
+          height: maxH,
           paint(around, reach) {
             paintAround(
               around,
@@ -601,7 +614,7 @@ function mountGlassTabs(container, engineMod) {
           }
         },
         screenX: hostRect.left + sx.x,
-        screenY: hostRect.top + target.y
+        screenY: hostRect.top + sy.x
       };
     },
     drawn() {
@@ -723,9 +736,7 @@ export function initLiquidGlassCards() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const root = document.documentElement;
   let activeCards = [];
-  let appearanceTabs = null;
-  let languageTabs = null;
-  let fallbackAppearanceDrag = null;
+  let activeTabs = [];
   let underlay = null;
   let sceneEl = null;
   let lightImg = null;
@@ -817,49 +828,13 @@ export function initLiquidGlassCards() {
     }
   }
 
-  // Zero-dependency drag fallback for Minimal/Liquid switch before WebGL2 finishes prewarming (or without WebGL2).
-  function mountFallbackAppearanceDrag() {
-    const el = document.querySelector('.appearance-switch');
-    if (!el || fallbackAppearanceDrag) return;
-    let pid = -1;
-    let startX = 0;
-    let dragged = false;
-    const onMove = (e) => {
-      if (e.pointerId !== pid) return;
-      if (Math.abs(e.clientX - startX) >= 4) dragged = true;
-    };
-    const onUp = (e) => {
-      if (e.pointerId !== pid) return;
-      pid = -1;
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      if (!dragged || e.type !== 'pointerup' || 'glassTabs' in el.dataset) return;
-      const rect = el.getBoundingClientRect();
-      const btns = el.querySelectorAll('button');
-      const pick = e.clientX - rect.left < rect.width / 2 ? btns[0] : btns[1];
-      if (pick && pick.getAttribute('aria-pressed') !== 'true') pick.click();
-    };
-    const onDown = (e) => {
-      if (e.button !== 0 || pid !== -1 || 'glassTabs' in el.dataset) return;
-      pid = e.pointerId;
-      startX = e.clientX;
-      dragged = false;
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onUp);
-    };
-    el.addEventListener('pointerdown', onDown);
-    fallbackAppearanceDrag = () => el.removeEventListener('pointerdown', onDown);
-  }
-
   function unmountLiquidUi() {
     if (!liquidUiMounted) return;
     liquidUiMounted = false;
     delete window.__liquidSweepTheme;
     delete window.__liquidIsSweeping;
-    languageTabs?.destroy();
-    languageTabs = null;
+    activeTabs.forEach(item => item.destroy());
+    activeTabs = [];
     removeSceneBackdrop();
   }
 
@@ -914,10 +889,6 @@ export function initLiquidGlassCards() {
       const engineMod = await enginePromise;
       if (seq !== syncSeq || !isLiquid(root) || window.__appearanceTransitioning) return;
 
-      if (!appearanceTabs) {
-        appearanceTabs = mountGlassTabs(document.querySelector('.appearance-switch'), engineMod);
-      }
-
       if (!liquidUiMounted) {
         liquidUiMounted = true;
         window.__liquidIsSweeping = () => engineMod.isSweeping();
@@ -933,7 +904,9 @@ export function initLiquidGlassCards() {
           work,
           change
         });
-        languageTabs = mountGlassTabs(document.querySelector('.language-switch'), engineMod);
+        activeTabs = [...document.querySelectorAll('.appearance-switch, .language-switch')]
+          .map(el => mountGlassTabs(el, engineMod))
+          .filter(Boolean);
       }
 
       if (isLiquidLight(root) && !cardsMounted && engineMod.getGlassEngine()) {
@@ -948,15 +921,10 @@ export function initLiquidGlassCards() {
   mo.observe(root, { attributes: true, attributeFilter: ['data-style', 'data-theme'] });
   document.addEventListener('site:appearance-settled', sync);
 
-  // Pre-warm the engine module & mount GlassTabs on Minimal/Liquid switch so dragging works in both directions.
+  // Pre-warm the engine module during idle time so switching to Liquid never stalls on fetch/parse.
   const prewarm = () => {
-    mountFallbackAppearanceDrag();
-    (window.requestIdleCallback || (fn => setTimeout(fn, 200)))(async () => {
+    (window.requestIdleCallback || (fn => setTimeout(fn, 600)))(() => {
       enginePromise ||= import('./liquid-glass-engine.js').catch(() => null);
-      const engineMod = await enginePromise;
-      if (engineMod && !appearanceTabs) {
-        appearanceTabs = mountGlassTabs(document.querySelector('.appearance-switch'), engineMod);
-      }
     });
   };
 

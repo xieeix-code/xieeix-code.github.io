@@ -81,7 +81,7 @@
     --shade: 0 4 14;
     --frost-filter: blur(11px) saturate(106%);
     --bar-filter: blur(12px) saturate(106%);
-    --popover-filter: var(--frost-filter);
+    --popover-filter: blur(48px) saturate(135%);
     --clear-sheen: linear-gradient(180deg, rgb(225 240 255 / 9%) 0%, transparent 13%, transparent 88%, rgb(190 220 255 / 5%) 100%);
     --clear-sheen-hover: linear-gradient(180deg, rgb(210 232 255 / 16%) 0%, rgb(180 214 255 / 4%) 50%, rgb(195 224 255 / 10%) 100%);
     --rim-stroke: rgb(215 235 255 / 34%);
@@ -113,7 +113,7 @@
       inset 0 0 10px rgb(200 228 255 / 15%),
       0 3px 10px rgb(var(--shade) / 34%);
     --badge-over-media: linear-gradient(165deg, rgb(14 26 44 / 88%), rgb(10 19 34 / 82%));
-    --popover-fill: linear-gradient(180deg, rgb(7 14 28 / 42%), rgb(5 11 22 / 36%));
+    --popover-fill: linear-gradient(180deg, rgb(12 24 44 / 44%), rgb(8 18 34 / 38%));
     --popover-shadow:
       inset 1px 1px 1.5px rgb(240 248 255 / 54%),
       inset 0 -2px 4px rgb(var(--shade) / 44%),
@@ -206,12 +206,19 @@
     backdrop-filter: var(--frost-filter);
   }
 
+  [data-style="liquid"] .profile {
+    margin-right: -18px;
+    padding: 16px;
+  }
+
   [data-style="liquid"] .avatar {
     border: 1px solid var(--glass-border-strong);
     background: var(--glass-surface);
     box-shadow: var(--pill-meniscus);
   }
 
+  [data-style="liquid"] :is(.intro, .research-summary) { padding: 18px 24px; }
+  [data-style="liquid"] :is(.intro, .research-summary) p:last-child { margin-bottom: 0; }
   [data-style="liquid"] .entry.compact p:not(.meta) { color: var(--ink); }
   [data-style="liquid"] .publication-thumbnail {
     border-radius: 12px;
@@ -231,21 +238,17 @@
     box-shadow: var(--pill-meniscus);
   }
 
-  /* Keep .publication free of Backdrop Root triggers (no isolation:isolate / backdrop-filter) so .is-preview .detail-panel blurs underlying cards & stars. */
+  /* Hoist publication blur onto ::before so hovering Detail keeps Research card blurred while letting .is-preview .detail-panel blur independently. */
   :root[data-style="liquid"] .publication {
-    z-index: 0;
+    isolation: isolate;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-  }
-  :root[data-style="liquid"] .publication > * {
-    position: relative;
-    z-index: 1;
   }
   :root[data-style="liquid"] .publication::before {
     content: "";
     position: absolute;
     inset: 0;
-    z-index: 0;
+    z-index: -1;
     border-radius: inherit;
     pointer-events: none;
     -webkit-backdrop-filter: var(--frost-filter);
@@ -260,28 +263,6 @@
     box-shadow: var(--popover-shadow);
     -webkit-backdrop-filter: var(--popover-filter);
     backdrop-filter: var(--popover-filter);
-  }
-
-  /* Keep Search 100% identical to Minimal theme in both Light and Dark modes. */
-  :root[data-style="liquid"] .site-search {
-    --ink: #494e52;
-    --muted: #626b73;
-    --line: #eeeeee;
-    --accent: #224b8d;
-    --accent-hover: #19386a;
-    --accent-soft: #eef5f9;
-    --paper: #FEFEFD;
-    --page: #FEFDFC;
-  }
-  :root[data-style="liquid"][data-theme="dark"] .site-search {
-    --ink: #dce2e9;
-    --muted: #a3aebb;
-    --line: #364150;
-    --accent: #9bbff1;
-    --accent-hover: #c4d9fb;
-    --accent-soft: #28384e;
-    --paper: #1f252e;
-    --page: #171b22;
   }
 
   /* Nested badges & action pills inside cards: transparent interior + liquid meniscus rim (zero nested BackdropFilter). */
@@ -458,23 +439,7 @@
     transform: none;
   }
 
-  /* GlassTabs WebGL2 travel lens on Minimal/Liquid (always draggable) and English/中文 (Liquid). */
-  .segmented[data-glass-tabs], .appearance-switch { touch-action: pan-y; }
-  .glass-tab-highlight {
-    position: absolute;
-    z-index: 1;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 92%);
-    box-shadow: 0 2px 6px rgb(14 38 66 / 14%), inset 0 1px 1px #ffffff;
-    pointer-events: none;
-    transition: left .24s cubic-bezier(.32, 1.25, .45, 1), width .24s cubic-bezier(.32, 1.25, .45, 1), opacity .16s ease;
-  }
-  :root[data-theme="dark"] .glass-tab-highlight {
-    background: rgb(255 255 255 / 22%);
-    box-shadow: 0 2px 8px rgb(0 0 0 / 34%), inset 0 1px 1px rgb(255 255 255 / 38%);
-  }
-  :root:not([data-style="liquid"]) .glass-tab-highlight { visibility: hidden; }
-  :root:not([data-style="liquid"]) .segmented[data-glass-moving]::before,
+  /* GlassTabs WebGL2 travel lens on Minimal/Liquid and English/中文 (keeps exact 154x40 size). */
   :root[data-style="liquid"] .segmented[data-glass-tabs]::before { display: none; }
   :root[data-style="liquid"] .segmented[data-glass-tabs] {
     background: rgb(0 0 0 / 6%);
@@ -484,13 +449,26 @@
     background: rgb(255 255 255 / 10%);
     border-color: rgb(215 235 255 / 26%);
   }
-  .segmented[data-glass-tabs] button {
+  :root[data-style="liquid"] .segmented[data-glass-tabs] button {
     position: relative;
     z-index: 2;
   }
+  :root[data-style="liquid"] .glass-tab-highlight {
+    position: absolute;
+    z-index: 1;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 92%);
+    box-shadow: 0 2px 6px rgb(var(--shade) / 14%), inset 0 1px 1px #ffffff;
+    pointer-events: none;
+    transition: left .24s cubic-bezier(.32, 1.25, .45, 1), width .24s cubic-bezier(.32, 1.25, .45, 1), opacity .16s ease;
+  }
+  :root[data-style="liquid"][data-theme="dark"] .glass-tab-highlight {
+    background: rgb(255 255 255 / 22%);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 34%), inset 0 1px 1px rgb(255 255 255 / 38%);
+  }
   :root[data-style="liquid"] .segmented[data-glass-moving] .glass-tab-highlight { opacity: 0; }
-  .segmented[data-glass-traveling] button[aria-pressed="true"] { color: var(--muted); }
-  .glass-tabs-lens {
+  :root[data-style="liquid"] .segmented[data-glass-traveling] button[aria-pressed="true"] { color: var(--muted); }
+  :root[data-style="liquid"] .glass-tabs-lens {
     position: absolute;
     z-index: 30;
     max-width: none;
@@ -501,6 +479,11 @@
     [data-style="liquid"] .avatar { width: 144px; height: 144px; margin-bottom: 12px; }
     [data-style="liquid"] .profile-links { margin-top: 14px; gap: 10px; }
     [data-style="liquid"] .profile-social-links { gap: 6px; }
+  }
+
+  @media (max-width: 760px) {
+    [data-style="liquid"] .profile { margin: 0 0 24px; }
+    [data-style="liquid"] :is(.intro, .research-summary) { padding: 16px; }
   }
 
   @media (max-width: 600px) {
