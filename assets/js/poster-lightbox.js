@@ -7,7 +7,7 @@
   const thumbnails = document.querySelectorAll('#research .publication-thumbnail');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const MIN_SCALE = 1;
-  const MAX_SCALE = 2;
+  const MAX_SCALE = 10;
   let activeTrigger = null;
   let scale = MIN_SCALE;
   let tx = 0;
