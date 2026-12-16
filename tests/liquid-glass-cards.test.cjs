@@ -79,6 +79,13 @@ const { pathToFileURL } = require('node:url');
   const baseCss = fs.readFileSync(path.join(__dirname, '../assets/css/style.css'), 'utf8');
   assert(baseCss.includes('scrollbar-gutter: stable'));
 
+  const transitionCss = fs.readFileSync(path.join(__dirname, '../assets/css/theme-transition.css'), 'utf8');
+  assert(transitionCss.includes(':root:not([data-style="liquid"])::view-transition-old(root)'));
+
+  const engineSource = fs.readFileSync(path.join(__dirname, '../assets/js/liquid-glass-engine.js'), 'utf8');
+  assert(engineSource.includes('stopDrive?.(), stopDrive = null;'));
+  assert(engineSource.includes('if (cancelled || !Po) return !1;'));
+
   const engineMod = await import(pathToFileURL(path.join(__dirname, '../assets/js/liquid-glass-engine.js')).href);
   for (const name of ['getGlassEngine', 'stepSpring', 'sweepPage', 'sweepFrom', 'isSweeping', 'finishActiveSweep']) {
     assert.equal(typeof engineMod[name], 'function', 'missing export ' + name);

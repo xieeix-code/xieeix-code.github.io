@@ -1008,7 +1008,7 @@ export function initLiquidGlassCards() {
     ensureSceneBackdrop();
 
     try {
-      enginePromise ||= import('./liquid-glass-engine.js');
+      enginePromise ||= import('./liquid-glass-engine.js?v=20261216-7');
       const engineMod = await enginePromise;
       if (seq !== syncSeq || !isLiquid(root) || window.__appearanceTransitioning) return;
 
@@ -1057,7 +1057,7 @@ export function initLiquidGlassCards() {
   // Pre-warm the engine module during idle time so switching to Liquid never stalls on fetch/parse.
   const prewarm = () => {
     (window.requestIdleCallback || (fn => setTimeout(fn, 600)))(() => {
-      enginePromise ||= import('./liquid-glass-engine.js').catch(() => null);
+      enginePromise ||= import('./liquid-glass-engine.js?v=20261216-7').catch(() => null);
     });
   };
 

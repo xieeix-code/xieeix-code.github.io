@@ -4016,7 +4016,6 @@ function xh(e) {
 function wh({ point: e, keep: t, under: a, work: s, change: o, S: n, from: i, colors: u, taken: r, finishOnInput: l, engine: c, w: h }) {
   Po = !0;
   const g = t instanceof HTMLElement ? t : null, k = g?.contains(document.activeElement) ? document.activeElement : null;
-  g && (g.inert = !0);
   const w = () => {
     !g || !g.inert || (g.inert = !1, k?.isConnected && document.activeElement === document.body && k.focus({ preventScroll: !0 }));
   }, { canvas: x, renderer: M, picture: v } = h, R = document.documentElement, S = innerWidth, f = innerHeight, b = devicePixelRatio || 1, m = typeof document.startViewTransition == "function" && S * f * b * b <= ph, p = r?.lean.canvas.isConnected ? r : null, E = !p;
@@ -4054,32 +4053,36 @@ function wh({ point: e, keep: t, under: a, work: s, change: o, S: n, from: i, co
     }
     return `polygon(evenodd, ${Be.join(", ")})`;
   }, it = en + j.swell + 12;
-  let je = "waiting";
+  let je = "waiting", cancelled = !1, stopDrive = null;
   const Ge = performance.now();
   let $t = 0, st = 0, Bt = 0, va = 1, oa = { gather: F, haze: X }, Ye = !1, Ze = null, nt = null;
   const Pt = /* @__PURE__ */ new Set(), zt = () => {
     for (const ge of h.cut ?? []) ge.style.clipPath = "";
   }, dt = () => {
     const ge = Ze, ke = (!!ge || !m && Ye) && !Ve.hasCleared;
-    Ze = null, ge?.skipTransition(), m || (pa(), ke || M.clearScreen("content")), C?.end(), C = null, w(), ke && Ye && (Ye = !1, de("content"), L());
+    Ze = null, ge?.skipTransition(), m || (pa(), ke || M.clearScreen("content")), C?.end(), C = null, w(), !cancelled && ke && Ye && (Ye = !1, de("content"), L());
   }, Ht = (ge) => {
+    if (cancelled) return;
+    if (ge.target instanceof Node && t?.contains?.(ge.target)) return;
     dt(), ge instanceof PointerEvent && ge.isPrimary && ge.button === 0 && yl(ge);
   }, pa = () => {
     const ge = !!Ze;
     Ze = null, nt?.cancel(), nt = null, zt();
     for (const ke of Ms) removeEventListener(ke, Ht, !0);
-    R.removeAttribute("data-sweep"), bl(Pt), t?.removeAttribute("data-sweep-kept"), ge && je === "run" && dt();
+    R.removeAttribute("data-sweep"), bl(Pt), t?.removeAttribute("data-sweep-kept"), !cancelled && ge && je === "run" && dt();
   }, ie = () => {
+    if (cancelled) return;
     Bt = performance.now(), va = oa.gather, je = "run", w();
   }, re = (ge) => ge.catch(() => {
   }).then(() => {
-    Po && (dt(), Ye = !1, de("content"), L(), requestAnimationFrame(ie));
+    !cancelled && Po && (dt(), Ye = !1, de("content"), L(), requestAnimationFrame(() => { !cancelled && Po && ie(); }));
   }), xe = () => {
+    if (cancelled) return;
     if (je = "turn", C?.still(), de("content"), !m) {
       M.setSize(W, I), M.render(null, j, Vr(0, W, I, 0, j.rimPulse), null, { floor: 1 }), document.body.appendChild(x), C?.end(), C = null, R.setAttribute("data-sweep", "");
       let Be = Promise.resolve(), $e = !1;
       (async () => {
-        if (Be = Promise.resolve().then(o), $e = !await Promise.race([Be.then(() => !0, () => !0), Ho(jn).then(() => !1)]), !!Po) {
+        if (Be = Promise.resolve().then(o), $e = !await Promise.race([Be.then(() => !0, () => !0), Ho(jn).then(() => !1)]), !cancelled && Po) {
           if ($e) {
             L(), re(Be);
             return;
@@ -4094,11 +4097,18 @@ function wh({ point: e, keep: t, under: a, work: s, change: o, S: n, from: i, co
     document.body.appendChild(x), tn(Pt), R.setAttribute("data-sweep", ""), tt && t?.setAttribute("data-sweep-kept", "");
     let ge = Promise.resolve(), ke = !1;
     const Ae = document.startViewTransition(async () => {
-      ge = Promise.resolve().then(o), ke = !await Promise.race([ge.then(() => !0, () => !0), Ho(jn).then(() => !1)]), ke || (Ye = de("revealed"), L(), tn(Pt));
+      if (cancelled) return;
+      ge = Promise.resolve().then(o), ke = !await Promise.race([ge.then(() => !0, () => !0), Ho(jn).then(() => !1)]), !cancelled && !ke && (Ye = de("revealed"), L(), tn(Pt));
     });
     Ze = Ae, Ae.finished.catch(() => {
-    }).then(pa), Ae.ready.then(
+    }).then(() => {
+      if (!cancelled) pa();
+    }), Ae.ready.then(
       () => {
+        if (cancelled) {
+          Ae.skipTransition();
+          return;
+        }
         if (ke) {
           Ae.skipTransition(), L(), re(ge);
           return;
@@ -4112,24 +4122,33 @@ function wh({ point: e, keep: t, under: a, work: s, change: o, S: n, from: i, co
         ie();
       },
       () => {
+        if (cancelled) return;
         L(), re(ge);
       }
     );
   }, we = () => {
+    if (cancelled) return;
+    cancelled = !0;
     if (activeSweepFinish === we) activeSweepFinish = null;
-    C?.end(), C = null, z.end(), Ze?.skipTransition(), m || pa(), zt(), x.remove(), L(), M.releaseScreens(), x.width = x.height = 1, Po = !1, w();
+    stopDrive?.(), stopDrive = null;
+    C?.end(), C = null, z.end();
+    const activeVt = Ze;
+    pa(), activeVt?.skipTransition(), x.remove(), L(), M.releaseScreens(), x.width = x.height = 1, Po = !1, w();
   };
   activeSweepFinish = we;
   Promise.all([s, Ho(E ? 0 : n.gather)]).then(_).then(
     () => {
+      if (cancelled) return;
       $t = performance.now(), st = oa.gather, je = "snap";
     },
     // The work failed: the page is let go and nothing turns.
-    we
+    () => {
+      if (!cancelled) we();
+    }
   );
   const Qe = tt ? Math.max(...[tt.left, tt.right].flatMap((ge) => [tt.top, tt.bottom].map((ke) => Math.hypot(ge - (tt.left + tt.width / 2), ke - (tt.top + tt.height / 2))))) : 0;
-  return c.drive(() => {
-    if (!Po) return !1;
+  return stopDrive = c.drive(() => {
+    if (cancelled || !Po) return !1;
     const ge = performance.now();
     let { gather: ke, haze: Ae } = oa;
     if (E && je === "snap")
@@ -4268,34 +4287,45 @@ function Eh({ at: e, keep: t, under: a = t, span: s, above: o, tune: n, work: i,
   const { a: ut, b: ce, c: L, d: de } = c.palette;
   f.uniform3f(b.uPalA, ut[0], ut[1], ut[2]), f.uniform3f(b.uPalB, ce[0], ce[1], ce[2]), f.uniform3f(b.uPalC, L[0], L[1], L[2]), f.uniform3f(b.uPalD, de[0], de[1], de[2]), f.clearColor(0, 0, 0, 0), f.clear(f.COLOR_BUFFER_BIT), document.body.appendChild(S);
   const G = c.hold >= c.strike;
-  let it = "waiting";
+  let it = "waiting", cancelled = !1, stopDrive = null;
   const je = performance.now();
   let Ge = 0, $t = 0, st = 0, Bt = 1, va = 1, oa = { gather: z, haze: _, progress: 0, strength: 0 }, Ye = null, Ze = [];
   const nt = /* @__PURE__ */ new Set(), Pt = () => {
     Ye?.skipTransition(), X?.end(), X = null;
   }, zt = (re) => {
+    if (cancelled) return;
+    if (re.target instanceof Node && t?.contains?.(re.target)) return;
     Pt(), re instanceof PointerEvent && re.isPrimary && re.button === 0 && yl(re);
   }, dt = () => {
     Ye = null;
     for (const re of Ze) re.cancel();
     Ze = [];
     for (const re of Ms) removeEventListener(re, zt, !0);
-    m.removeAttribute("data-sweep"), bl(nt), t?.removeAttribute("data-sweep-kept"), it === "run" && Pt();
+    m.removeAttribute("data-sweep"), bl(nt), t?.removeAttribute("data-sweep-kept"), !cancelled && it === "run" && Pt();
   }, Ht = () => {
+    if (cancelled) return;
     st = performance.now(), Bt = oa.strength, va = oa.gather, it = "run";
   }, pa = () => {
+    if (cancelled) return;
     it = "turn", X?.still(), tn(nt), m.setAttribute("data-sweep", ""), Se && t?.setAttribute("data-sweep-kept", "");
     let re = Promise.resolve(), xe = !1;
     const we = document.startViewTransition(async () => {
-      re = Promise.resolve().then(u), xe = !await Promise.race([re.then(() => !0, () => !0), Ho(jn).then(() => !1)]), xe || tn(nt);
+      if (cancelled) return;
+      re = Promise.resolve().then(u), xe = !await Promise.race([re.then(() => !0, () => !0), Ho(jn).then(() => !1)]), !cancelled && !xe && tn(nt);
     });
     Ye = we, we.finished.catch(() => {
-    }).then(dt), we.ready.then(
+    }).then(() => {
+      if (!cancelled) dt();
+    }), we.ready.then(
       () => {
+        if (cancelled) {
+          we.skipTransition();
+          return;
+        }
         if (xe) {
           we.skipTransition(), re.catch(() => {
           }).then(() => {
-            Pt(), requestAnimationFrame(Ht);
+            !cancelled && (Pt(), requestAnimationFrame(Ht));
           });
           return;
         }
@@ -4336,22 +4366,30 @@ function Eh({ at: e, keep: t, under: a = t, span: s, above: o, tune: n, work: i,
       // No transition after all (the browser skipped it): the band still runs, over the new page.
       () => re.catch(() => {
       }).then(() => {
-        Pt(), Ht();
+        !cancelled && (Pt(), Ht());
       })
     );
   }, ie = () => {
+    if (cancelled) return;
+    cancelled = !0;
     if (activeSweepFinish === ie) activeSweepFinish = null;
-    X?.end(), X = null, Q.end(), Ye?.skipTransition(), S.remove(), S.width = S.height = 1, Po = !1, v && (v.inert = !1, R?.isConnected && document.activeElement === document.body && R.focus({ preventScroll: !0 }));
+    stopDrive?.(), stopDrive = null;
+    X?.end(), X = null, Q.end();
+    const activeVt = Ye;
+    dt(), activeVt?.skipTransition(), S.remove(), S.width = S.height = 1, Po = !1, v && (v.inert = !1, R?.isConnected && document.activeElement === document.body && R.focus({ preventScroll: !0 }));
   };
   activeSweepFinish = ie;
   return Promise.all([i, Ho(c.gather)]).then(le).then(
     () => {
+      if (cancelled) return;
       Ge = performance.now(), $t = oa.gather, it = "snap";
     },
     // The work failed: the page is let go and nothing turns.
-    ie
-  ), w.drive(() => {
-    if (!Po) return !1;
+    () => {
+      if (!cancelled) ie();
+    }
+  ), stopDrive = w.drive(() => {
+    if (cancelled || !Po) return !1;
     const re = performance.now();
     let { gather: xe, haze: we, progress: Qe, strength: ge } = oa, ke = { along: 0, ring: 0 };
     if (it === "waiting" || it === "snap") {

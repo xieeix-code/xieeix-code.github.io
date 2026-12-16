@@ -337,6 +337,11 @@
     background: var(--glass-surface-hover);
     box-shadow: var(--liquid-meniscus-hover);
   }
+  [data-style="liquid"] .poster-lightbox-stage {
+    border-radius: 14px;
+    background: transparent;
+    box-shadow: none;
+  }
   [data-style="liquid"] .poster-lightbox-image {
     max-width: calc(min(86vw, 1120px) - 12px);
     max-height: calc(82vh - 12px);

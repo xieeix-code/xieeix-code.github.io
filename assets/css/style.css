@@ -686,6 +686,12 @@ footer { padding-top: 18px; border-top: 1px solid var(--line); color: var(--mute
     transition-duration: .34s;
   }
 }
+.poster-lightbox-stage {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 32%), 0 0 0 1px rgb(255 255 255 / 22%);
+}
 .poster-lightbox-image {
   display: block;
   max-width: min(86vw, 1120px);
@@ -694,14 +700,23 @@ footer { padding-top: 18px; border-top: 1px solid var(--line); color: var(--mute
   height: auto;
   border-radius: 12px;
   background: var(--paper);
-  box-shadow: 0 24px 64px rgb(0 0 0 / 32%), 0 0 0 1px rgb(255 255 255 / 22%);
-  cursor: zoom-out;
+  cursor: default;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: center center;
+}
+.poster-lightbox[data-zoomed] .poster-lightbox-image {
+  cursor: grab;
+  touch-action: none;
+}
+.poster-lightbox[data-panning] .poster-lightbox-image {
+  cursor: grabbing;
 }
 .poster-lightbox-close {
   position: absolute;
   top: -13px;
   right: -13px;
-  z-index: 1;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 34px;

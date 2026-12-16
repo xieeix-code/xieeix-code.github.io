@@ -1,8 +1,8 @@
-/* The browser cross-fades complete snapshots, including icons and scene images. */
+/* The browser cross-fades complete snapshots in Minimal mode (Liquid mode uses SweepPage). */
 ::view-transition { pointer-events: none; }
-::view-transition-group(root),
-::view-transition-old(root),
-::view-transition-new(root) {
+:root:not([data-style="liquid"])::view-transition-group(root),
+:root:not([data-style="liquid"])::view-transition-old(root),
+:root:not([data-style="liquid"])::view-transition-new(root) {
   animation-duration: .5s;
   animation-timing-function: ease-in-out;
 }
