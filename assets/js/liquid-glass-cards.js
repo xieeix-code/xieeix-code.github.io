@@ -71,8 +71,8 @@ export const DARK_CARD_CONFIG = Object.freeze({
     bendCurve: 12,
     dispersion: 0.14,
     magnify: 0,
-    light: 1.20,
-    rim: 1.60,
+    light: 1,
+    rim: 0.8,
     inner: 0.55,
     mirror: 1.15,
     cursorLight: false,
@@ -1045,7 +1045,7 @@ export function initLiquidGlassCards() {
         sceneEl.prepend(lightImg);
         const onReady = () => activeCards.forEach(item => item.refresh());
         lightImg.addEventListener('load', onReady, { once: true });
-        lightImg.decode?.().then(onReady).catch(() => {});
+        lightImg.decode?.().then(onReady).catch(() => { });
       } else if (kind === 'dark' && !darkImg) {
         darkImg = document.createElement('img');
         darkImg.className = 'liquid-scene-img liquid-scene-dark';
@@ -1057,7 +1057,7 @@ export function initLiquidGlassCards() {
           activeCards.forEach(item => item.refresh());
         };
         darkImg.addEventListener('load', onReady, { once: true });
-        darkImg.decode?.().then(onReady).catch(() => {});
+        darkImg.decode?.().then(onReady).catch(() => { });
       }
     };
     // Decode only the active wallpaper immediately; warm the opposite wallpaper on idle so toggling never stutters.
