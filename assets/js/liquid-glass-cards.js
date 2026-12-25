@@ -52,34 +52,17 @@ export const CARD_CONFIG = Object.freeze({
 });
 
 export const DARK_CARD_CONFIG = Object.freeze({
-  material: 'clear',
-  tint: 0.00,
+  ...CARD_CONFIG,
   blur: 1.0,
   optics: Object.freeze({
-    bendMode: 'radial',
-    borderColor: [1, 1, 1],
+    ...CARD_CONFIG.optics,
     borderAlpha: 0.45,
-    borderWidth: 0.95,
     outlineColor: [0, 0, 0],
     outlineAlpha: 0.17,
     outlineWidth: 0.1,
-    frostMix: 1,
-    frostEdge: 1,
-    saturation: 1.00,
-    refraction: 1.00,
-    bendDepth: 0.34,
-    bendCurve: 12,
-    dispersion: 0.14,
-    magnify: 0,
     light: 0.7,
-    rim: 1.6,
-    inner: 0.55,
-    mirror: 1.15,
-    cursorLight: false,
-    shadow: 1.00
-  }),
-  swell: CARD_SWELL,
-  pointerLight: false
+    rim: 1.6
+  })
 });
 
 export const SWEEP_CONFIG = Object.freeze({
@@ -93,14 +76,6 @@ export const SWEEP_CONFIG = Object.freeze({
 
 export function isLiquid(root = document.documentElement) {
   return root.dataset.style === 'liquid';
-}
-
-export function isLiquidLight(root = document.documentElement) {
-  return root.dataset.style === 'liquid' && root.dataset.theme !== 'dark';
-}
-
-export function isLiquidDark(root = document.documentElement) {
-  return root.dataset.style === 'liquid' && root.dataset.theme === 'dark';
 }
 
 export function getCardConfig(root = document.documentElement) {
@@ -274,7 +249,7 @@ function mountCard(host, engineMod, getBackdrop, getUnderlay) {
       if (w < 2 || h < 2) return null;
 
       const dark = document.documentElement.dataset.theme === 'dark';
-      const cfg = dark ? DARK_CARD_CONFIG : CARD_CONFIG;
+      const cfg = getCardConfig();
       const { optics, swell } = cfg;
 
       const scaleNow = Math.max(0.5, growSpring.x);
@@ -298,6 +273,20 @@ function mountCard(host, engineMod, getBackdrop, getUnderlay) {
       const cornersScaled = corners ? corners.map(r => r * (hy / (h / 2))) : undefined;
       const strength = Math.max(clamp(optics.light, 0, 3), 1e-4);
       const rect = host.getBoundingClientRect();
+      const paintWallpaper = dark ? paintDarkWallpaperPatch : paintLightWallpaperPatch;
+      // Viewport position of this canvas, used to cut the matching wallpaper patch.
+      const patch = () => {
+        const box = host.getBoundingClientRect();
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        return {
+          x: box.left + (box.width - w) / 2 - padX,
+          y: box.top + (box.height - h) / 2 - padTop,
+          vw,
+          vh,
+          bg: getBackdrop(dark, vw, vh)
+        };
+      };
 
       return {
         left: useUnderlay ? -padX : -padX - host.clientLeft,
@@ -342,38 +331,20 @@ function mountCard(host, engineMod, getBackdrop, getUnderlay) {
           height: Math.max(1, h),
           live: false,
           paint(around, reach) {
-            const box = host.getBoundingClientRect();
-            const originX = box.left + (box.width - w) / 2 - padX;
-            const originY = box.top + (box.height - h) / 2 - padTop;
-            const vw = window.innerWidth;
-            const vh = window.innerHeight;
-            const bg = getBackdrop(dark, vw, vh);
+            const p = patch();
             around.save();
             around.translate(-reach, -reach);
-            if (dark) {
-              paintDarkWallpaperPatch(around, bg.source, originX - reach, originY - reach, canvasW + 2 * reach, canvasH + 2 * reach, vw, vh);
-            } else {
-              paintLightWallpaperPatch(around, bg.source, originX - reach, originY - reach, canvasW + 2 * reach, canvasH + 2 * reach, vw, vh);
-            }
+            paintWallpaper(around, p.bg.source, p.x - reach, p.y - reach, canvasW + 2 * reach, canvasH + 2 * reach, p.vw, p.vh);
             around.restore();
           }
         },
         refraction: {
           paint(back) {
-            const box = host.getBoundingClientRect();
-            const originX = box.left + (box.width - w) / 2 - padX;
-            const originY = box.top + (box.height - h) / 2 - padTop;
-            const vw = window.innerWidth;
-            const vh = window.innerHeight;
-            const bg = getBackdrop(dark, vw, vh);
-            const key = `${dark ? 'd' : 'l'}:${Math.round(originX * 2)}:${Math.round(originY * 2)}:${canvasW}:${canvasH}:${vw}:${vh}:${bg.ready ? 1 : 0}`;
+            const p = patch();
+            const key = `${dark ? 'd' : 'l'}:${Math.round(p.x * 2)}:${Math.round(p.y * 2)}:${canvasW}:${canvasH}:${p.vw}:${p.vh}:${p.bg.ready ? 1 : 0}`;
             if (key === lastPaintKey) return false;
             lastPaintKey = key;
-            if (dark) {
-              paintDarkWallpaperPatch(back, bg.source, originX, originY, canvasW, canvasH, vw, vh);
-            } else {
-              paintLightWallpaperPatch(back, bg.source, originX, originY, canvasW, canvasH, vw, vh);
-            }
+            paintWallpaper(back, p.bg.source, p.x, p.y, canvasW, canvasH, p.vw, p.vh);
             return true;
           },
           refract: 44 * optics.refraction,
@@ -502,7 +473,6 @@ function mountGlassTabs(container, engineMod) {
   const prevUserSelect = container.style.userSelect;
   container.style.touchAction = 'pan-y';
   container.style.userSelect = 'none';
-  container.style.userSelect = 'none';
   container.dataset.glassTabs = '';
   container.prepend(canvas);
 
@@ -510,7 +480,6 @@ function mountGlassTabs(container, engineMod) {
   const highlight = document.createElement('span');
   highlight.className = 'glass-tab-highlight';
   highlight.setAttribute('aria-hidden', 'true');
-  highlight.dataset.glassHighlight = '';
   container.prepend(highlight);
 
   function syncHighlights() {
@@ -972,7 +941,6 @@ function bindMinimalSegmentedDrag(container) {
 }
 
 export function initLiquidGlassCards() {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const root = document.documentElement;
   let activeCards = [];
   let activeTabs = [];
@@ -1116,7 +1084,6 @@ export function initLiquidGlassCards() {
     if (!liquidUiMounted) return;
     liquidUiMounted = false;
     delete window.__liquidSweepTheme;
-    delete window.__liquidIsSweeping;
     activeTabs.forEach(item => item.destroy());
     activeTabs = [];
     removeSceneBackdrop();
@@ -1178,11 +1145,15 @@ export function initLiquidGlassCards() {
     try {
       enginePromise ||= import('./liquid-glass-engine.js?v=20261216-7');
       const engineMod = await enginePromise;
+      // A failed idle prewarm caches null; clear it so the next sync retries instead of mounting a dead UI.
+      if (!engineMod) {
+        enginePromise = null;
+        return;
+      }
       if (seq !== syncSeq || !isLiquid(root) || window.__appearanceTransitioning) return;
 
       if (!liquidUiMounted) {
         liquidUiMounted = true;
-        window.__liquidIsSweeping = () => engineMod.isSweeping();
         window.__liquidSweepTheme = (button, work, change) => {
           if (engineMod.isSweeping()) engineMod.finishActiveSweep();
           return engineMod.sweepPage({

@@ -24,7 +24,7 @@
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
   function stageRect() {
-    return stage?.getBoundingClientRect?.() || dialog.getBoundingClientRect();
+    return stage.getBoundingClientRect();
   }
 
   function applyTransform() {
@@ -33,21 +33,17 @@
     const maxY = Math.max(0, (rect.height * (scale - 1)) / 2);
     tx = scale <= MIN_SCALE ? 0 : clamp(tx, -maxX, maxX);
     ty = scale <= MIN_SCALE ? 0 : clamp(ty, -maxY, maxY);
-    if (image.style) {
-      image.style.transform = scale <= MIN_SCALE
-        ? ''
-        : `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${scale.toFixed(4)})`;
-    }
-    if (dialog.dataset) {
-      if (scale > MIN_SCALE) dialog.dataset.zoomed = '';
-      else delete dialog.dataset.zoomed;
-    }
+    image.style.transform = scale <= MIN_SCALE
+      ? ''
+      : `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${scale.toFixed(4)})`;
+    if (scale > MIN_SCALE) dialog.dataset.zoomed = '';
+    else delete dialog.dataset.zoomed;
   }
 
   function stopPan() {
     if (panId === -1) return;
     panId = -1;
-    if (dialog.dataset) delete dialog.dataset.panning;
+    delete dialog.dataset.panning;
     window.removeEventListener('pointermove', onPanMove);
     window.removeEventListener('pointerup', onPanEnd);
     window.removeEventListener('pointercancel', onPanEnd);
@@ -67,8 +63,8 @@
     const rect = stageRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const ox = typeof clientX === 'number' ? clientX - cx : 0;
-    const oy = typeof clientY === 'number' ? clientY - cy : 0;
+    const ox = clientX - cx;
+    const oy = clientY - cy;
     const ratio = clamped / scale;
     tx = ox - (ox - tx) * ratio;
     ty = oy - (oy - ty) * ratio;
@@ -117,8 +113,8 @@
     }
   }
 
-  image.addEventListener?.('dragstart', event => event.preventDefault());
-  image.addEventListener?.('pointerdown', event => {
+  image.addEventListener('dragstart', event => event.preventDefault());
+  image.addEventListener('pointerdown', event => {
     if (!dialog.open || scale <= MIN_SCALE || event.button !== 0 || panId !== -1) return;
     event.preventDefault();
     panId = event.pointerId;
@@ -127,7 +123,7 @@
     panOriginX = tx;
     panOriginY = ty;
     panMoved = false;
-    if (dialog.dataset) dialog.dataset.panning = '';
+    dialog.dataset.panning = '';
     window.addEventListener('pointermove', onPanMove);
     window.addEventListener('pointerup', onPanEnd);
     window.addEventListener('pointercancel', onPanEnd);
@@ -152,8 +148,8 @@
     if (!reducedMotion.matches) syncSource(activeTrigger);
     dialog.classList.add('is-closing');
     // The dialog and its backdrop stay in the top layer until the exit finishes.
-    const animations = dialog.getAnimations?.();
-    if (animations?.length) {
+    const animations = dialog.getAnimations();
+    if (animations.length) {
       await Promise.allSettled(animations.map(animation => animation.finished));
     }
     if (dialog.open) dialog.close();
@@ -161,7 +157,6 @@
 
   function isBackdropClick(event) {
     if (event.target !== dialog) return false;
-    if (typeof event.clientX !== 'number' || typeof event.clientY !== 'number') return true;
     if (event.clientX === 0 && event.clientY === 0) return true;
     const rect = dialog.getBoundingClientRect();
     return event.clientX < rect.left || event.clientX > rect.right
@@ -174,7 +169,8 @@
         return;
       }
       const thumb = link.querySelector('img');
-      const src = thumb?.currentSrc || thumb?.getAttribute('src') || link.getAttribute('href');
+      // The link holds the full-resolution poster; the <img> is a small thumbnail.
+      const src = link.getAttribute('href') || thumb?.currentSrc || thumb?.getAttribute('src');
       if (!src) return;
       event.preventDefault();
       activeTrigger = link;
@@ -201,7 +197,7 @@
       suppressBackdropClick = false;
       return;
     }
-    if (event.target === closeButton || closeButton?.contains?.(event.target) || isBackdropClick(event)) {
+    if (closeButton.contains(event.target) || isBackdropClick(event)) {
       close(event);
     }
   });

@@ -7,7 +7,7 @@ document.querySelectorAll('.publication-resources').forEach((resources) => {
   let popoverOpen = false;
 
   function syncPopoverRect() {
-    if (!popoverOpen || typeof resources.getBoundingClientRect !== 'function') return;
+    if (!popoverOpen) return;
     const rect = resources.getBoundingClientRect();
     panel.style.left = `${rect.left}px`;
     panel.style.top = `${rect.bottom}px`;
@@ -19,19 +19,17 @@ document.querySelectorAll('.publication-resources').forEach((resources) => {
     popoverOpen = false;
     window.removeEventListener('scroll', syncPopoverRect, true);
     window.removeEventListener('resize', syncPopoverRect);
-    try { panel.hidePopover?.(); } catch { /* Popover may already be closed. */ }
-    panel.removeAttribute?.('popover');
-    if (panel.style) {
-      panel.style.left = '';
-      panel.style.top = '';
-      panel.style.width = '';
-    }
+    try { panel.hidePopover(); } catch { /* Popover may already be closed. */ }
+    panel.removeAttribute('popover');
+    panel.style.left = '';
+    panel.style.top = '';
+    panel.style.width = '';
   }
 
   function openLiquidPopover() {
     if (popoverOpen) return true;
     if (typeof panel.showPopover !== 'function') return false;
-    if (document.documentElement?.dataset?.style !== 'liquid') return false;
+    if (document.documentElement.dataset.style !== 'liquid') return false;
     panel.setAttribute('popover', 'manual');
     popoverOpen = true;
     syncPopoverRect();
@@ -66,10 +64,10 @@ document.querySelectorAll('.publication-resources').forEach((resources) => {
       panel.classList.toggle('is-folded', false);
     } else {
       panel.classList.toggle('is-folded', true);
-      const animations = panel.getAnimations?.();
-      if (animations?.length) {
+      const animations = panel.getAnimations();
+      if (animations.length) {
         const done = Promise.allSettled(animations.map(animation => animation.finished));
-        if (popoverOpen && typeof setTimeout === 'function') {
+        if (popoverOpen) {
           let timer;
           await Promise.race([done, new Promise(resolve => { timer = setTimeout(resolve, 260); })]);
           clearTimeout(timer);

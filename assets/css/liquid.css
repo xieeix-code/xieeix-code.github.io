@@ -18,19 +18,11 @@
     --bar-filter: blur(12px) saturate(105%);
     --popover-filter: blur(28px) saturate(108%);
     /* Pure transparent interior: 0% center fill, only a delicate grazing sheen at the top/bottom 12% curved lip. */
-    --clear-sheen: linear-gradient(180deg, rgb(255 255 255 / 12%) 0%, transparent 13%, transparent 88%, rgb(255 255 255 / 7%) 100%);
-    --clear-sheen-hover: linear-gradient(180deg, rgb(255 255 255 / 22%) 0%, rgb(255 255 255 / 6%) 50%, rgb(255 255 255 / 14%) 100%);
-    --rim-stroke: rgb(255 255 255 / 54%);
-    --rim-stroke-strong: rgb(255 255 255 / 78%);
-    --liquid-rim: linear-gradient(135deg, rgb(255 255 255 / 96%) 0%, rgb(255 255 255 / 46%) 32%, rgb(255 255 255 / 36%) 54%, rgb(255 255 255 / 84%) 100%);
-    --liquid-rim-strong: linear-gradient(135deg, #ffffff 0%, rgb(255 255 255 / 64%) 32%, rgb(255 255 255 / 48%) 54%, rgb(255 255 255 / 95%) 100%);
-    /* Fallback keeps interior 100% clear (never border-box under transparent padding-box). */
-    --glass-border: var(--rim-stroke);
-    --glass-border-strong: var(--rim-stroke-strong);
-    --glass-surface: var(--clear-sheen);
-    --glass-surface-hover: var(--clear-sheen-hover);
-    --active-glint: linear-gradient(165deg, rgb(255 255 255 / 32%) 0%, rgb(255 255 255 / 16%) 100%);
-    --active-surface: var(--active-glint);
+    --glass-surface: linear-gradient(180deg, rgb(255 255 255 / 12%) 0%, transparent 13%, transparent 88%, rgb(255 255 255 / 7%) 100%);
+    --glass-surface-hover: linear-gradient(180deg, rgb(255 255 255 / 22%) 0%, rgb(255 255 255 / 6%) 50%, rgb(255 255 255 / 14%) 100%);
+    --glass-border: rgb(255 255 255 / 54%);
+    --glass-border-strong: rgb(255 255 255 / 78%);
+    --active-surface: linear-gradient(165deg, rgb(255 255 255 / 32%) 0%, rgb(255 255 255 / 16%) 100%);
     --liquid-meniscus:
       inset 1px 1.5px 1.5px rgb(255 255 255 / 82%),
       inset -1px -1px 1.5px rgb(255 255 255 / 44%),
@@ -57,8 +49,7 @@
       inset 0 0 10px rgb(255 255 255 / 24%),
       0 3px 9px rgb(var(--shade) / 14%);
     --badge-over-media: linear-gradient(165deg, rgb(242 248 254 / 90%), rgb(228 239 250 / 84%));
-    --popover-fill: linear-gradient(180deg, rgb(222 235 248 / 74%), rgb(213 229 245 / 68%));
-    --popover-surface: var(--popover-fill);
+    --popover-surface: linear-gradient(180deg, rgb(222 235 248 / 74%), rgb(213 229 245 / 68%));
     --popover-shadow:
       inset 1px 1.5px 1.5px rgb(255 255 255 / 88%),
       inset 0 -1.5px 3px rgb(var(--shade) / 12%),
@@ -82,13 +73,11 @@
     --frost-filter: blur(11px) saturate(106%);
     --bar-filter: blur(12px) saturate(106%);
     --popover-filter: blur(16px) saturate(108%);
-    --clear-sheen: linear-gradient(180deg, rgb(225 240 255 / 9%) 0%, transparent 13%, transparent 88%, rgb(190 220 255 / 5%) 100%);
-    --clear-sheen-hover: linear-gradient(180deg, rgb(210 232 255 / 16%) 0%, rgb(180 214 255 / 4%) 50%, rgb(195 224 255 / 10%) 100%);
-    --rim-stroke: rgb(215 235 255 / 34%);
-    --rim-stroke-strong: rgb(235 246 255 / 58%);
-    --liquid-rim: linear-gradient(135deg, rgb(242 249 255 / 80%) 0%, rgb(200 226 255 / 28%) 32%, rgb(185 216 255 / 20%) 54%, rgb(224 241 255 / 60%) 100%);
-    --liquid-rim-strong: linear-gradient(135deg, rgb(250 253 255 / 94%) 0%, rgb(212 234 255 / 42%) 32%, rgb(196 224 255 / 30%) 54%, rgb(234 246 255 / 76%) 100%);
-    --active-glint: linear-gradient(165deg, rgb(190 222 255 / 22%) 0%, rgb(140 190 248 / 11%) 100%);
+    --glass-surface: linear-gradient(180deg, rgb(225 240 255 / 9%) 0%, transparent 13%, transparent 88%, rgb(190 220 255 / 5%) 100%);
+    --glass-surface-hover: linear-gradient(180deg, rgb(210 232 255 / 16%) 0%, rgb(180 214 255 / 4%) 50%, rgb(195 224 255 / 10%) 100%);
+    --glass-border: rgb(215 235 255 / 34%);
+    --glass-border-strong: rgb(235 246 255 / 58%);
+    --active-surface: linear-gradient(165deg, rgb(190 222 255 / 22%) 0%, rgb(140 190 248 / 11%) 100%);
     --liquid-meniscus:
       inset 1px 1px 1.5px rgb(240 248 255 / 52%),
       inset -1px -1px 1.5px rgb(205 228 255 / 24%),
@@ -113,7 +102,7 @@
       inset 0 0 10px rgb(200 228 255 / 15%),
       0 3px 10px rgb(var(--shade) / 34%);
     --badge-over-media: linear-gradient(165deg, rgb(14 26 44 / 88%), rgb(10 19 34 / 82%));
-    --popover-fill: linear-gradient(180deg, rgb(10 20 38 / 50%), rgb(7 15 28 / 44%));
+    --popover-surface: linear-gradient(180deg, rgb(10 20 38 / 50%), rgb(7 15 28 / 44%));
     --popover-shadow:
       inset 1px 1px 1.5px rgb(240 248 255 / 54%),
       inset 0 -2px 4px rgb(var(--shade) / 44%),
@@ -179,7 +168,7 @@
     position: absolute;
     z-index: -1;
     inset: 0;
-    background: var(--clear-sheen);
+    background: var(--glass-surface);
     -webkit-backdrop-filter: var(--bar-filter);
     backdrop-filter: var(--bar-filter);
   }
@@ -197,19 +186,12 @@
     backdrop-filter: var(--frost-filter);
   }
 
-  [data-style="liquid"] .profile {
-    margin-right: -18px;
-    padding: 16px;
-  }
-
   [data-style="liquid"] .avatar {
     border: 1px solid var(--glass-border-strong);
     background: var(--glass-surface);
     box-shadow: var(--pill-meniscus);
   }
 
-  [data-style="liquid"] :is(.intro, .research-summary) { padding: 18px 24px; }
-  [data-style="liquid"] :is(.intro, .research-summary) p:last-child { margin-bottom: 0; }
   [data-style="liquid"] .entry.compact p:not(.meta) { color: var(--ink); }
   [data-style="liquid"] .publication-thumbnail {
     border-radius: 12px;
@@ -270,7 +252,7 @@
   }
 
   /* Nested badges & action pills inside cards: transparent interior + liquid meniscus rim (zero nested BackdropFilter). */
-  :root[data-style="liquid"] :is(.publication-year, .entry-year, .honor-year, .entry-links a, .entry-links .detail-toggle, .entry-links .link-placeholder) {
+  :root[data-style="liquid"] :is(.publication-year, .entry-year, .honor-year, .entry-links a, .entry-links .detail-toggle) {
     border: 1px solid var(--glass-border);
     border-radius: 999px;
     background: var(--glass-surface);
@@ -280,12 +262,8 @@
     backdrop-filter: none;
   }
   :root[data-style="liquid"] .publication .publication-year {
-    border-color: var(--rim-stroke-strong);
+    border-color: var(--glass-border-strong);
     background: var(--badge-over-media);
-  }
-  :root[data-style="liquid"] .entry-links .link-placeholder {
-    color: var(--muted);
-    opacity: .75;
   }
 
   /* Header capsules & lightbox close button: transparent interior + liquid meniscus rim. */
@@ -505,9 +483,7 @@
   }
 
   @media (max-width: 760px) {
-    [data-style="liquid"] .profile { margin: 0 0 24px; }
     [data-style="liquid"] .profile[data-glass-host] { position: relative; top: auto; }
-    [data-style="liquid"] :is(.intro, .research-summary) { padding: 16px; }
   }
 
   @media (max-width: 600px) {

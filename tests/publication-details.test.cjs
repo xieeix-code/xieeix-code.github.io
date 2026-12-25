@@ -6,6 +6,7 @@ class Element {
   constructor() { this.listeners = {}; this.attributes = {}; this.hidden = false; this.children = {}; this.classes = new Set(); this.classList = { toggle: (name, on) => on ? this.classes.add(name) : this.classes.delete(name) }; }
   querySelector(selector) { return this.children[selector]; }
   addEventListener(name, callback) { this.listeners[name] = callback; }
+  getAnimations() { return []; }
   setAttribute(name, value) { this.attributes[name] = value; }
   contains(target) { return target === this || Object.values(this.children).includes(target); }
   fire(name, props = {}) { this.listeners[name]?.({pointerType: 'mouse', relatedTarget: null, ...props}); }

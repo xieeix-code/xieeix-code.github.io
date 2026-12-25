@@ -6,7 +6,7 @@
 
   function setLanguage(language) {
     const isZh = language === 'zh';
-    if (root) root.lang = isZh ? 'zh-CN' : 'en';
+    root.lang = isZh ? 'zh-CN' : 'en';
     translatedCopies.forEach(copy => { copy.hidden = copy.dataset.copyLanguage !== language; });
     translatedNodes.forEach(node => {
       const value = isZh ? node.dataset.i18nZh : node.dataset.i18nEn;
@@ -17,12 +17,7 @@
     languageButtons.forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.language === language));
     });
-    if (document.dispatchEvent) {
-      const event = typeof CustomEvent === 'function'
-        ? new CustomEvent('site:languagechange', { detail: { language } })
-        : { type: 'site:languagechange', detail: { language } };
-      document.dispatchEvent(event);
-    }
+    document.dispatchEvent(new CustomEvent('site:languagechange', { detail: { language } }));
   }
 
   languageButtons.forEach(button => {

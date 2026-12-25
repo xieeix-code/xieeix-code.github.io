@@ -26,6 +26,7 @@ const nodes = [
 ];
 
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/js/intro-language.js'), 'utf8'), {
+  CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
   document: {
     documentElement: root,
     querySelectorAll: selector => {

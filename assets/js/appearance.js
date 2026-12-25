@@ -62,10 +62,9 @@
       const onDone = () => {
         if (version !== changeVersion) return;
         window.__appearanceTransitioning = false;
-        document.dispatchEvent?.(new Event('site:appearance-settled'));
+        document.dispatchEvent(new Event('site:appearance-settled'));
       };
-      if (transition.finished?.then) transition.finished.then(onDone, onDone);
-      else onDone();
+      transition.finished.then(onDone, onDone);
     }
 
     update();

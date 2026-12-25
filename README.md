@@ -2,7 +2,7 @@
 
 Source repository for Yuhang Xie's personal academic homepage, deployed on GitHub Pages at [https://xieeix-code.github.io/](https://xieeix-code.github.io/).
 
-The site is built with pure static **HTML + CSS + Vanilla JavaScript (ES Modules)** with no build step. `.nojekyll` disables Jekyll processing, and pushes to `master` deploy automatically via GitHub Actions.
+The site is built with pure static **HTML + CSS + Vanilla JavaScript (ES Modules)** with no build step. Pushes to `master` deploy automatically via GitHub Actions (no Jekyll step runs).
 
 ## Features
 

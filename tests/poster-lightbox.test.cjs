@@ -50,10 +50,11 @@ function createHarness(style = 'minimal', reduced = false) {
   ].map(([name, asset]) => {
     const handlers = {};
     let rect = { left: 80, top: 120, width: 400, height: 225 };
+    const thumbSrc = asset.replace('.png', '-thumb.jpg');
     const thumb = {
-      currentSrc: asset,
+      currentSrc: thumbSrc,
       alt: `${name} research poster`,
-      getAttribute: attr => attr === 'src' ? asset : null
+      getAttribute: attr => attr === 'src' ? thumbSrc : null
     };
     return {
       handlers,

@@ -21,6 +21,7 @@ function load({ saved = null, blocked = false, theme = 'light', chromium = true,
   };
   const document = {
     documentElement: root,
+    dispatchEvent() {},
     querySelector: selector => selector === '#appearance' ? group : selector.startsWith('meta') ? {} : themeButton,
     addEventListener: (name, handler) => {
       if (name === 'DOMContentLoaded') ready.push(handler);
@@ -29,13 +30,14 @@ function load({ saved = null, blocked = false, theme = 'light', chromium = true,
   };
   if (animated) document.startViewTransition = update => {
     animations.at(-1)?.skipTransition(); // A new document transition skips the previous animation, but not its callback.
-    const animation = { update, ready: Promise.resolve(), skipped: false,
+    const animation = { update, ready: Promise.resolve(), finished: Promise.resolve(), skipped: false,
       skipTransition() { this.skipped = true; } };
     animations.push(animation);
     return animation;
   };
   const context = {
     document,
+    Event: class { constructor(type) { this.type = type; } },
     window: { matchMedia: query => query.includes('reduced-motion') ? { matches: reduced } : { matches: theme === 'dark', addEventListener() {} } },
     Image: class {
       decode() {

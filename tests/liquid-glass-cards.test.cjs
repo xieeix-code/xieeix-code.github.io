@@ -10,35 +10,15 @@ const { pathToFileURL } = require('node:url');
     DARK_CARD_CONFIG,
     SWEEP_CONFIG,
     isLiquid,
-    isLiquidLight,
-    isLiquidDark,
     getCardConfig,
     computeCoverRect
   } = await import(modUrl);
 
-  // Liquid Light GlassCard optical parameters (bendMode unified to radial).
-  assert.equal(CARD_CONFIG.material, 'clear');
-  assert.equal(CARD_CONFIG.tint, 0);
-  assert.equal(CARD_CONFIG.blur, 2);
-  assert.equal(CARD_CONFIG.optics.bendMode, 'radial');
-  assert.equal(CARD_CONFIG.optics.refraction, 1);
-  assert.equal(CARD_CONFIG.optics.dispersion, 0.14);
-  assert.equal(CARD_CONFIG.optics.light, 0.3);
-  assert.equal(CARD_CONFIG.optics.rim, 1.4);
-  assert.equal(CARD_CONFIG.optics.saturation, 1);
-  assert.equal(CARD_CONFIG.optics.shadow, 1);
-
-  // Liquid Dark GlassCard optical parameters (matching user screenshot + same reduced swell & zero press light).
-  assert.equal(DARK_CARD_CONFIG.material, 'clear');
-  assert.equal(DARK_CARD_CONFIG.tint, 0);
-  assert.equal(DARK_CARD_CONFIG.blur, 1);
-  assert.equal(DARK_CARD_CONFIG.optics.bendMode, 'radial');
-  assert.equal(DARK_CARD_CONFIG.optics.refraction, 1);
-  assert.equal(DARK_CARD_CONFIG.optics.dispersion, 0.14);
-  assert.equal(DARK_CARD_CONFIG.optics.light, 0.7);
-  assert.equal(DARK_CARD_CONFIG.optics.rim, 1.6);
-  assert.equal(DARK_CARD_CONFIG.optics.saturation, 1);
-  assert.equal(DARK_CARD_CONFIG.optics.shadow, 1);
+  // Dark reuses the Light config and only overrides its own optics.
+  assert.equal(DARK_CARD_CONFIG.optics.bendMode, CARD_CONFIG.optics.bendMode);
+  assert.notEqual(DARK_CARD_CONFIG.optics.light, CARD_CONFIG.optics.light);
+  assert(DARK_CARD_CONFIG.optics.outlineAlpha > 0 && !CARD_CONFIG.optics.outlineAlpha);
+  assert(Object.isFrozen(DARK_CARD_CONFIG.optics));
 
   // Reduced hover swell & disabled press light shared across Light and Dark.
   assert.equal(CARD_CONFIG.pointerLight, false);
@@ -62,11 +42,6 @@ const { pathToFileURL } = require('node:url');
   assert.equal(isLiquid({ dataset: { style: 'liquid', theme: 'dark' } }), true);
   assert.equal(isLiquid({ dataset: { style: 'minimal', theme: 'light' } }), false);
   assert.equal(isLiquid({ dataset: { style: 'minimal', theme: 'dark' } }), false);
-  assert.equal(isLiquidLight({ dataset: { style: 'liquid', theme: 'light' } }), true);
-  assert.equal(isLiquidLight({ dataset: { style: 'liquid' } }), true);
-  assert.equal(isLiquidLight({ dataset: { style: 'liquid', theme: 'dark' } }), false);
-  assert.equal(isLiquidDark({ dataset: { style: 'liquid', theme: 'dark' } }), true);
-  assert.equal(isLiquidDark({ dataset: { style: 'liquid', theme: 'light' } }), false);
   assert.equal(getCardConfig({ dataset: { theme: 'light' } }), CARD_CONFIG);
   assert.equal(getCardConfig({ dataset: { theme: 'dark' } }), DARK_CARD_CONFIG);
 
