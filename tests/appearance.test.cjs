@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../assets/js/appearance.js'), 'utf8');
-function load({ saved = null, blocked = false, theme = 'light', chromium = true, animated = false, reduced = false, imageError = false, combined = false } = {}) {
+function load({ saved = null, blocked = false, theme = 'light', chromium = true, animated = false, reduced = false, imageError = false } = {}) {
   const root = { dataset: { theme } };
   const listeners = {};
   const ready = [], languageListeners = [], animations = [], decodedImages = [];
@@ -52,7 +52,8 @@ function load({ saved = null, blocked = false, theme = 'light', chromium = true,
       setItem(key, value) { if (blocked) throw Error('Blocked'); if (key === 'appearance') saved = value; else savedTheme = value; }
     }
   };
-  if (combined) vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/js/theme.js'), 'utf8'), context);
+  // appearance.js reuses window.__prepareScene from theme.js, which the page loads first.
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/js/theme.js'), 'utf8'), context);
   vm.runInNewContext(source, context);
   const initial = root.dataset.style;
   ready.forEach(handler => handler());
@@ -137,7 +138,7 @@ assert.equal(load().root.dataset.refraction, undefined);
   failedImages.select('liquid'); await failedImages.flush();
   assert.equal(failedImages.root.dataset.style, 'liquid');
 
-  const mixed = load({ animated: true, combined: true });
+  const mixed = load({ animated: true });
   mixed.select('liquid'); mixed.themeClick(); await mixed.flush(true);
   assert.equal(mixed.root.dataset.style, 'liquid');
   assert.equal(mixed.root.dataset.theme, 'dark');

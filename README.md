@@ -20,7 +20,7 @@ The site is built with pure static **HTML + CSS + Vanilla JavaScript (ES Modules
 | `assets/js/` | `theme.js`, `appearance.js`, `intro-language.js`, `publication-details.js`, `poster-lightbox.js`, `site-search.js`, `scroll-progress.js`, `site-meta.js`, `liquid-glass-cards.js`, `liquid-glass-engine.js` |
 | `images/` | Avatar, `favicon.svg`, publication poster thumbnails, and `themes/` wallpapers |
 | `files/` | CV PDF, publication PDFs, and poster PDFs |
-| `tests/` | 8 zero-dependency Node.js unit test suites (`*.test.cjs`) |
+| `tests/` | 9 zero-dependency Node.js unit test suites (`*.test.cjs`) |
 | `.github/workflows/deploy.yml` | GitHub Actions workflow deploying `master` to GitHub Pages |
 
 ## Common Maintenance Tasks

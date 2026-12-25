@@ -7,6 +7,7 @@
 //    - Segmented controls (.appearance-switch, .language-switch) -> GlassTabs WebGL2 travel lens (exact 154x40 size)
 
 const TARGET_SELECTOR = '.profile, .intro, .research-summary, #research .entry, #projects .entry, #honors .plain-list li';
+const ENGINE_URL = './liquid-glass-engine.js?v=20261216-7';
 const LIGHT_SCENE_SRC = '/images/themes/liquid-coast.webp';
 const DARK_SCENE_SRC = '/images/themes/liquid-stars.svg';
 const LIGHT_PAGE_FALLBACK = '#dce8f5';
@@ -130,7 +131,6 @@ function mountCard(host, engineMod, getBackdrop, getUnderlay) {
   canvas.setAttribute('aria-hidden', 'true');
   canvas.width = 0;
   canvas.height = 0;
-  canvas.style.cssText = 'position:absolute;max-width:none;pointer-events:none;width:0;height:0;';
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
@@ -465,14 +465,9 @@ function mountGlassTabs(container, engineMod) {
   canvas.width = 0;
   canvas.height = 0;
   canvas.hidden = true;
-  canvas.style.cssText = 'position:absolute;z-index:30;max-width:none;pointer-events:none;';
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  const prevTouchAction = container.style.touchAction;
-  const prevUserSelect = container.style.userSelect;
-  container.style.touchAction = 'pan-y';
-  container.style.userSelect = 'none';
   container.dataset.glassTabs = '';
   container.prepend(canvas);
 
@@ -499,10 +494,7 @@ function mountGlassTabs(container, engineMod) {
   let target = null;
   let active = false;
   let pressing = false;
-  let pointerId = -1;
   let dragX = null;
-  let moved = false;
-  let startX = 0;
   let wasTraveling = false;
   let hlColor = [1, 1, 1];
   let surfColor = [1, 1, 1];
@@ -733,7 +725,6 @@ function mountGlassTabs(container, engineMod) {
     },
     lost() {
       pressing = false;
-      pointerId = -1;
       dragX = null;
       settle();
     }
@@ -763,64 +754,32 @@ function mountGlassTabs(container, engineMod) {
 
   target = measureActive();
 
-  const onMove = (e) => {
-    if (e.pointerId !== pointerId) return;
-    const relX = e.clientX - container.getBoundingClientRect().left;
-    if (!moved && Math.abs(relX - startX) < 4) return;
-    moved = true;
-    dragX = relX;
-    engine.wake();
-  };
-
-  let suppressClick = false;
-
-  const onUp = (e) => {
-    if (e.pointerId !== pointerId) return;
-    pointerId = -1;
-    pressing = false;
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onUp);
-    if (moved && dragX !== null && e.type === 'pointerup') {
-      const hit = nearestItem(dragX);
-      if (hit && hit.el.getAttribute('aria-pressed') !== 'true') hit.el.click();
-      suppressClick = true;
-      setTimeout(() => { suppressClick = false; }, 0);
+  // Pointer tracking and the final selection live in bindSegmentedDrag; these hooks only move the lens.
+  container.glassDrag = {
+    press() {
+      if (reducedMotion.matches) return;
+      if (!target) target = measureActive();
+      if (!target) return;
+      pressing = true;
+      if (!active) {
+        snapTo(target);
+        active = true;
+        canvas.hidden = false;
+      }
+      engine.wake();
+    },
+    drag(x) {
+      if (!pressing) return;
+      dragX = x;
+      engine.wake();
+    },
+    release() {
+      pressing = false;
+      dragX = null;
+      engine.wake();
     }
-    dragX = null;
-    engine.wake();
   };
 
-  const onDown = (e) => {
-    if (e.button !== 0 || pointerId !== -1 || reducedMotion.matches) return;
-    if (!target) target = measureActive();
-    if (!target) return;
-    pressing = true;
-    pointerId = e.pointerId;
-    moved = false;
-    startX = e.clientX - container.getBoundingClientRect().left;
-    if (!active) {
-      snapTo(target);
-      active = true;
-      canvas.hidden = false;
-    }
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-    engine.wake();
-  };
-
-  const onClickCapture = (e) => {
-    if (!suppressClick || !e.isTrusted) return;
-    suppressClick = false;
-    e.stopPropagation();
-    e.preventDefault();
-  };
-  const onDragStart = (e) => e.preventDefault();
-
-  container.addEventListener('pointerdown', onDown);
-  container.addEventListener('click', onClickCapture, true);
-  container.addEventListener('dragstart', onDragStart);
   const mo = new MutationObserver(() => updateTarget(true));
   buttons.forEach(btn => mo.observe(btn, { attributes: true, attributeFilter: ['aria-pressed'] }));
 
@@ -852,16 +811,9 @@ function mountGlassTabs(container, engineMod) {
       ro.disconnect();
       themeMo.disconnect();
       document.removeEventListener('site:languagechange', onThemeOrLangChange);
-      container.removeEventListener('pointerdown', onDown);
-      container.removeEventListener('click', onClickCapture, true);
-      container.removeEventListener('dragstart', onDragStart);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      container.style.touchAction = prevTouchAction;
-      container.style.userSelect = prevUserSelect;
       canvas.remove();
       highlight.remove();
+      delete container.glassDrag;
       delete container.dataset.glassTabs;
       delete container.dataset.glassMoving;
       delete container.dataset.glassTraveling;
@@ -869,17 +821,15 @@ function mountGlassTabs(container, engineMod) {
   };
 }
 
-// Lightweight horizontal drag-to-switch for .segmented controls when in Minimal mode
-// so 【Minimal / Liquid】 and 【English / 中文】 can always be dragged left & right in both themes.
-function bindMinimalSegmentedDrag(container) {
-  if (!container) return;
+// Horizontal drag-to-switch for .segmented controls in both appearances. In Liquid mode mountGlassTabs
+// sets container.glassDrag so the WebGL lens follows the pointer instead of the CSS pill.
+function bindSegmentedDrag(container) {
   const buttons = [...container.querySelectorAll('button')];
   if (buttons.length < 2) return;
   let pid = -1;
   let startX = 0;
   let baseLeft = 0;
   let maxShift = 0;
-  let lastDx = 0;
   let dragged = false;
   let suppress = false;
 
@@ -893,16 +843,17 @@ function bindMinimalSegmentedDrag(container) {
     e.preventDefault();
   }, true);
 
+  const relX = e => e.clientX - container.getBoundingClientRect().left;
+
   const onMove = (e) => {
     if (e.pointerId !== pid) return;
     const dx = e.clientX - startX;
     if (!dragged && Math.abs(dx) < 4) return;
     dragged = true;
+    if (container.glassDrag) return container.glassDrag.drag(relX(e));
     container.dataset.segDragging = '';
-    const minDx = -baseLeft;
-    const maxDx = maxShift - baseLeft;
-    lastDx = Math.max(minDx, Math.min(maxDx, dx));
-    container.style.setProperty('--seg-drag-x', `${lastDx.toFixed(1)}px`);
+    const shift = Math.max(-baseLeft, Math.min(maxShift - baseLeft, dx));
+    container.style.setProperty('--seg-drag-x', `${shift.toFixed(1)}px`);
   };
 
   const onUp = (e) => {
@@ -912,9 +863,7 @@ function bindMinimalSegmentedDrag(container) {
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
     if (dragged && e.type === 'pointerup') {
-      const rect = container.getBoundingClientRect();
-      const relX = e.clientX - rect.left;
-      const targetBtn = relX >= rect.width / 2 ? buttons[1] : buttons[0];
+      const targetBtn = relX(e) >= container.getBoundingClientRect().width / 2 ? buttons[1] : buttons[0];
       if (targetBtn.getAttribute('aria-pressed') !== 'true') targetBtn.click();
       suppress = true;
       setTimeout(() => { suppress = false; }, 0);
@@ -922,18 +871,20 @@ function bindMinimalSegmentedDrag(container) {
     delete container.dataset.segDragging;
     container.style.removeProperty('--seg-drag-x');
     dragged = false;
+    container.glassDrag?.release();
   };
 
   container.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || pid !== -1 || container.hasAttribute('data-glass-tabs')) return;
-    const activeIdx = buttons[1].getAttribute('aria-pressed') === 'true' ? 1 : 0;
-    const w = container.clientWidth - 6;
-    maxShift = Math.max(0, w / 2);
-    baseLeft = activeIdx === 1 ? maxShift : 0;
+    if (e.button !== 0 || pid !== -1) return;
     pid = e.pointerId;
     startX = e.clientX;
-    lastDx = 0;
     dragged = false;
+    if (container.glassDrag) {
+      container.glassDrag.press();
+    } else {
+      maxShift = Math.max(0, (container.clientWidth - 6) / 2);
+      baseLeft = buttons[1].getAttribute('aria-pressed') === 'true' ? maxShift : 0;
+    }
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
@@ -1143,9 +1094,9 @@ export function initLiquidGlassCards() {
     }
 
     try {
-      enginePromise ||= import('./liquid-glass-engine.js?v=20261216-7');
+      enginePromise ||= import(ENGINE_URL);
       const engineMod = await enginePromise;
-      // A failed idle prewarm caches null; clear it so the next sync retries instead of mounting a dead UI.
+      // A failed prewarm caches null; clear it so the next sync retries instead of mounting a dead UI.
       if (!engineMod) {
         enginePromise = null;
         return;
@@ -1156,14 +1107,11 @@ export function initLiquidGlassCards() {
         liquidUiMounted = true;
         window.__liquidSweepTheme = (button, work, change) => {
           if (engineMod.isSweeping()) engineMod.finishActiveSweep();
+          const { from, ...tune } = SWEEP_CONFIG;
           return engineMod.sweepPage({
-            ...engineMod.sweepFrom(button, SWEEP_CONFIG.from),
+            ...engineMod.sweepFrom(button, from),
             tune: {
-              run: SWEEP_CONFIG.run,
-              tight: SWEEP_CONFIG.tight,
-              curve: SWEEP_CONFIG.curve,
-              alpha: SWEEP_CONFIG.alpha,
-              swell: SWEEP_CONFIG.swell,
+              ...tune,
               wave: {
                 anticipation: 0.16,
                 travel: 1.35,
@@ -1195,23 +1143,23 @@ export function initLiquidGlassCards() {
   mo.observe(root, { attributes: true, attributeFilter: ['data-style', 'data-theme'] });
   document.addEventListener('site:appearance-settled', sync);
 
-  // Pre-warm the engine module during idle time so switching to Liquid never stalls on fetch/parse.
+  // Fetch the engine only when the visitor reaches for the appearance switch; Minimal-only visits skip it.
   const prewarm = () => {
-    (window.requestIdleCallback || (fn => setTimeout(fn, 600)))(() => {
-      enginePromise ||= import('./liquid-glass-engine.js?v=20261216-7').catch(() => null);
-    });
+    enginePromise ||= import(ENGINE_URL).catch(() => null);
   };
 
-  const bindSegDrags = () => {
-    document.querySelectorAll('.appearance-switch, .language-switch').forEach(bindMinimalSegmentedDrag);
+  const bindControls = () => {
+    document.querySelectorAll('.appearance-switch, .language-switch').forEach(bindSegmentedDrag);
+    const appearanceSwitch = document.querySelector('.appearance-switch');
+    appearanceSwitch?.addEventListener('pointerenter', prewarm, { once: true });
+    appearanceSwitch?.addEventListener('focusin', prewarm, { once: true });
   };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { bindSegDrags(); sync(); prewarm(); }, { once: true });
+    document.addEventListener('DOMContentLoaded', () => { bindControls(); sync(); }, { once: true });
   } else {
-    bindSegDrags();
+    bindControls();
     sync();
-    prewarm();
   }
 }
 

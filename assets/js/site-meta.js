@@ -1,33 +1,12 @@
 (() => {
-  const modifiedElement = document.querySelector('#last-modified');
-  const footerModifiedElement = document.querySelector('#footer-last-modified');
-  if (!modifiedElement && !footerModifiedElement) return;
-
-  const modifiedDate = new Date(document.lastModified);
-  if (Number.isNaN(modifiedDate.getTime())) return;
-
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).formatToParts(modifiedDate);
-
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  const formattedDate = `${values.year}-${values.month}-${values.day}`;
-
-  if (modifiedElement) {
-    modifiedElement.textContent = formattedDate;
-    modifiedElement.dateTime = formattedDate;
-  }
-
-  if (footerModifiedElement) {
-    footerModifiedElement.textContent = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Shanghai',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    }).format(modifiedDate);
-    footerModifiedElement.dateTime = formattedDate;
-  }
+  const modified = new Date(document.lastModified);
+  if (Number.isNaN(modified.getTime())) return;
+  // Asia/Shanghai is a fixed UTC+8 with no daylight saving, so a plain offset gives its calendar date.
+  const date = new Date(modified.getTime() + 8 * 3600e3).toISOString().slice(0, 10);
+  const header = document.querySelector('#last-modified');
+  const footer = document.querySelector('#footer-last-modified');
+  header.textContent = header.dateTime = footer.dateTime = date;
+  footer.textContent = modified.toLocaleDateString('en-US', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric'
+  });
 })();

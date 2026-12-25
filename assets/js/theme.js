@@ -14,6 +14,18 @@
     if (saved === 'light' || saved === 'dark') preference = saved;
   } catch { /* Theme switching also works when browser storage is unavailable. */ }
 
+  // Shared with appearance.js: decode each Liquid wallpaper once and keep the Image so its bitmap stays cached.
+  window.__prepareScene = theme => {
+    let pending = preparedScenes.get(theme);
+    if (!pending) {
+      const background = new Image();
+      background.src = theme === 'dark' ? '/images/themes/liquid-stars.svg' : '/images/themes/liquid-coast.webp';
+      pending = background.decode().catch(() => {}).then(() => background);
+      preparedScenes.set(theme, pending);
+    }
+    return pending;
+  };
+
   function isChinese() {
     return Boolean(root.lang && root.lang.toLowerCase().startsWith('zh'));
   }
@@ -42,14 +54,7 @@
       return;
     }
     if (root.dataset.style === 'liquid') {
-      const src = theme === 'dark' ? '/images/themes/liquid-stars.svg' : '/images/themes/liquid-coast.webp';
-      let pending = preparedScenes.get(src);
-      if (!pending) {
-        const background = new Image();
-        background.src = src;
-        pending = background.decode().catch(() => {}).then(() => background);
-        preparedScenes.set(src, pending);
-      }
+      const pending = window.__prepareScene(theme);
       if (typeof window.__liquidSweepTheme === 'function') {
         const started = window.__liquidSweepTheme(button, pending, () => {
           if (version === changeVersion) applyTheme(theme);

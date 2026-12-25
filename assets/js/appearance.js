@@ -1,7 +1,6 @@
 (() => {
   const root = document.documentElement;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const preparedScenes = new Map();
   let appearance = 'minimal';
   let transition;
   let changeVersion = 0;
@@ -9,18 +8,6 @@
     if (localStorage.getItem('appearance') === 'liquid') appearance = 'liquid';
   } catch { /* The control still works when browser storage is unavailable. */ }
   root.dataset.style = appearance;
-
-  function prepareScene(scene) {
-    let pending = preparedScenes.get(scene);
-    if (!pending) {
-      const background = new Image();
-      background.src = `/images/themes/liquid-${scene}`;
-      // Retain the decoded Image reference so the browser bitmap cache never evicts the 4K starfield SVG.
-      pending = background.decode().catch(() => {}).then(() => background);
-      preparedScenes.set(scene, pending);
-    }
-    return pending;
-  }
 
   document.addEventListener('DOMContentLoaded', () => {
     const group = document.querySelector('#appearance');
@@ -46,10 +33,9 @@
         return;
       }
       if (appearance === 'liquid') {
-        const activeScene = root.dataset.theme === 'dark' ? 'stars.svg' : 'coast.webp';
-        const inactiveScene = activeScene === 'stars.svg' ? 'coast.webp' : 'stars.svg';
-        const activeReady = prepareScene(activeScene);
-        prepareScene(inactiveScene); // Warm the opposite theme in parallel without blocking this click.
+        const theme = root.dataset.theme;
+        const activeReady = window.__prepareScene(theme);
+        window.__prepareScene(theme === 'dark' ? 'light' : 'dark'); // Warm the opposite theme without blocking this click.
         await activeReady;
       }
       if (version !== changeVersion) return;
@@ -71,9 +57,7 @@
     group.hidden = false;
 
     // Pre-warm the active theme wallpaper during idle time so the very first click on Liquid is instant.
-    window.requestIdleCallback?.(() => {
-      prepareScene(root.dataset.theme === 'dark' ? 'stars.svg' : 'coast.webp');
-    });
+    window.requestIdleCallback?.(() => window.__prepareScene(root.dataset.theme));
 
     buttons.forEach(button => {
       button.addEventListener('click', () => {
